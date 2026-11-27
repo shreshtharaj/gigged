@@ -1,6 +1,6 @@
 # Gigged: Refined Requirements and Project Plan
 
-**Version:** 0.3
+**Version:** 0.4
 **Status:** Working baseline for a first pilot  
 **Source:** Gigged Product & Technical Design Document, version 0.1
 
@@ -14,8 +14,8 @@ Gigged helps event hosts in one launch area find suitable performers, helps perf
 
 - Hosts can discover artist profiles and publish gigs.
 - Artists can discover gigs and express interest.
-- Artists can discover other artists who are open to collaborating and send collaboration requests.
-- Hosts and artists can exchange booking inquiries; artists can communicate with other artists about forming a group or working together on an event.
+- Anyone can browse approved artist profiles that are opted in to collaboration; signed-in artists can contact one another directly.
+- Artists can connect to form an ongoing band, collaborate for a one-off event, or find a short-notice fill-in. Event performers are booked separately in the MVP.
 - The platform records booking status and reviews.
 - The pilot does **not** process payments or guarantee payment, refunds, or escrow protection.
 
@@ -35,19 +35,19 @@ This keeps the pilot contact-first while avoiding a promise of payment protectio
 
 1. Email/password registration and login for host and artist accounts.
 2. Role-protected actions; admin accounts cannot be created through public registration.
-3. Artist profile creation and editing, with bio, category/performance role, genres, city, indicative price, sample links, and collaboration preferences.
+3. Artist profile creation and editing, with bio, category/performance role, genres, city, indicative price, sample links, and collaborator preferences including roles sought, styles, location/travel range, and availability.
 4. Manual artist approval and a visible verified status controlled by an admin.
 5. Host gig creation, editing, closing, and viewing.
-6. Public artist discovery and open-gig browsing with category, city, date, and price/budget filters; artist-only collaborator discovery for profiles opted in to collaboration.
+6. Public artist discovery and open-gig browsing with category, city, date, and price/budget filters; public collaborator discovery for approved profiles opted in to collaboration.
 7. Gig applications and host review of applicants.
-8. Artist collaboration requests for forming a band/group or working together on an event, with a private asynchronous conversation after acceptance.
+8. Direct artist-to-artist messaging for ongoing band/group formation, one-off event collaboration, and short-notice fill-ins.
 9. A basic, non-real-time host/artist inquiry thread so users can discuss a potential booking without exposing private contact details by default.
 10. Booking requests with agreed event date, location, and price, plus accept, decline, cancel, expire, and complete actions.
 11. Artist availability blocks and booking conflict checks.
 12. One host review per completed booking; public rating and review display.
 13. Basic admin tools to approve artists and hide/remove reported content.
 14. Responsive web UI, paginated lists, input validation, consistent API errors, and automated tests for booking and collaboration permissions.
-15. Basic email notification for a new inquiry, collaboration request, booking request, and response, if a mail provider is available. The in-app inbox remains the source of truth.
+15. Basic email notification for a new host/artist inquiry, artist conversation, booking request, and response, if a mail provider is available. The in-app inbox remains the source of truth.
 
 ### Explicitly out of MVP
 
@@ -55,12 +55,12 @@ This keeps the pilot contact-first while avoiding a promise of payment protectio
 - Real-time chat, typing/read indicators, and file sharing in messages.
 - Direct image/video uploads; use validated external sample links initially.
 - Recommendations, AI features, semantic search, and automated trust scoring.
-- Unified multi-artist bookings/contracts, shared quotes or payouts, custom packages, subscriptions, boosts, and native mobile apps. Artist discovery and collaboration requests do not create a group booking.
+- Unified band/group bookings or contracts, shared quotes or payouts, custom packages, subscriptions, boosts, and native mobile apps. Each artist is booked individually in the MVP.
 - Nationwide launch, multiple languages, and complex organisation/team accounts.
 
 ### Later phases
 
-- **Phase 2:** payment provider integration after payment, cancellation, refund, and legal/compliance rules are defined; real-time chat if pilot usage warrants it; cloud media storage; richer notifications; group profiles if collaboration usage demonstrates a need.
+- **Phase 2:** payment provider integration after payment, cancellation, refund, and legal/compliance rules are defined; real-time chat if pilot usage warrants it; cloud media storage; richer notifications; group profiles or combined bookings if collaboration usage demonstrates a need.
 
 ## 3. User Stories and Acceptance Criteria
 
@@ -82,7 +82,7 @@ As an artist, I can create and edit my public profile so hosts and other artists
 
 - Required fields: display name, primary category, city, and short bio.
 - Optional fields: genres, indicative starting price in INR, external sample links, instruments/performance roles, and additional details. Musician profiles must identify at least one instrument or performance role.
-- Artists can opt in or out of collaborator discovery and provide a preferred collaboration city and a short collaboration note.
+- Artists can opt in or out of collaborator discovery and specify the roles/instruments they seek, preferred genres/styles, location or travel range, availability, and a short collaboration note.
 - Only the profile owner can edit it.
 - A profile is not shown in public discovery until it meets required-field validation and passes the configured approval rule.
 - The UI labels price as indicative and explains that final terms are agreed directly.
@@ -110,30 +110,29 @@ As a host or artist, I can browse public profiles and open gigs and narrow resul
 
 - Artist filters: category, city, indicative price range, and event date.
 - Gig filters: category, city, event date range, and budget range.
-- Artists can use the separate collaborator search to filter by instrument/performance role, city, genre, and collaboration availability; only approved profiles opted in to collaboration appear there.
+- Artist collaborators are browsable without sign-in, but only approved profiles that opted in appear. Contact details remain private.
 - Filters can be combined; results are paginated and have a stable default sort.
 - Empty results show a useful empty state rather than an error.
 - Public browsing does not reveal private email addresses or phone numbers.
 
 **REQ-06: Find artist collaborators**
 
-As an artist, I can discover other artists who are open to working together so I can form a band or find performers for an event.
+As a visitor, I can browse opted-in artist collaborators; as an artist, I can search those profiles to find people for a band, event, or short-notice fill-in.
 
-- Only authenticated ARTIST accounts can use collaborator discovery; hosts do not gain access to this artist-only search mode.
-- Results include public profile details relevant to collaboration, including performance role/instrument, genres, city, sample links, and collaboration note where provided.
-- Artists can update their collaboration opt-in setting at any time; opted-out profiles do not appear in collaborator results.
-- Search results are paginated and do not expose private contact details.
+- Anyone can browse approved artist profiles that opted in to collaboration; only authenticated ARTIST accounts can start a direct message.
+- Search filters include role/instrument sought, genre/style, location or travel range, and availability/date when supplied.
+- Results include public profile details relevant to collaboration, including performance roles, genres, city, sample links, and collaboration note; private contact details are never exposed.
+- Artists can update their collaboration opt-in setting at any time; opted-out profiles no longer appear in collaborator discovery.
 
-**REQ-07: Request an artist collaboration**
+**REQ-07: Message an artist collaborator**
 
-As an artist, I can invite another artist to discuss forming a group or working together on an event.
+As a signed-in artist, I can directly message an opted-in artist to explore working together.
 
-- Only authenticated ARTIST accounts can create collaboration requests, and the recipient must have an approved public profile and be opted in to collaboration.
-- A request states its purpose (ongoing group/band or one-off event), includes a message, and may include a proposed event date and city.
-- One artist cannot create duplicate pending requests to the same recipient for the same purpose/event.
-- The recipient can accept or decline; the sender can withdraw a pending request.
-- Accepting creates or opens a private asynchronous conversation for the two artist participants. Only those participants and admins with a moderation need can view it.
-- A collaboration request or conversation is not a booking, employment agreement, payment promise, group profile, or shared contract. Any event booking must follow the normal booking flow and be agreed separately.
+- Both sender and recipient must be authenticated ARTIST accounts; the recipient must have an approved profile and remain opted in to collaboration.
+- The first message identifies the purpose: ongoing band/group, one-off event, or short-notice fill-in. It may include the role sought, style, proposed date, location, and travel expectations.
+- Sending the first message creates a private asynchronous conversation immediately; no separate recipient acceptance is required before messaging.
+- Only the two artists and admins with a moderation need can access the conversation. Existing participants can continue the thread even if the recipient later opts out of new discovery.
+- Collaboration messaging is not a booking, employment agreement, payment promise, group profile, or shared contract. For an event, each artist is booked separately through the normal host/artist booking flow.
 
 **REQ-08: Apply to a gig**
 
@@ -151,7 +150,7 @@ As an artist, I can submit one application to an open gig and optionally include
 
 As a host or artist, I can start an inquiry and exchange messages about a potential event booking.
 
-- A signed-in host can contact an artist; a signed-in artist can contact a gig's host. Artist-to-artist collaboration uses REQ-07 and its own request context.
+- A signed-in host can contact an artist; a signed-in artist can contact a gig's host. Artist-to-artist messages use REQ-07 and a separate collaboration context.
 - Only the two participants and admins with a moderation need can access the thread.
 - Messages are plain text with a documented maximum length; links are treated as untrusted input.
 - The MVP thread is asynchronous, not real-time. Contact details remain private unless a user chooses to share them.
@@ -214,14 +213,14 @@ As a user, I can report a profile, gig, or message; as an admin, I can review th
 ## 4. Core Product Rules and Data Notes
 
 - One account has one role in the MVP. Keep the model extensible for a future user to hold both HOST and ARTIST roles, but do not build role switching now.
-- Artist collaboration is separate from the booking lifecycle. A collaboration request has its own pending/accepted/declined/withdrawn states; acceptance only opens communication and must not reserve availability or create a booking.
+- Artist collaboration is separate from the booking lifecycle. Sending an artist-to-artist message opens a conversation directly and must not reserve availability or create a booking.
 - Conversations must identify their participants and context rather than assuming every conversation is strictly between one host and one artist. MVP conversations have exactly two participants and are either a host/artist inquiry or an artist collaboration thread.
 - Use separate application and booking records: an application expresses interest; a booking represents a specific agreement with event terms.
 - Store money as integer minor units (paise) or a decimal type with explicit precision, never floating point. Store currency explicitly, even though the pilot uses INR.
 - Keep an audit trail for booking status changes and admin moderation actions.
-- Enforce uniqueness, profile opt-in visibility, conversation participation, and ownership in the database/service layer as well as in the UI.
+- Enforce profile approval/opt-in visibility, conversation participation, and ownership in the database/service layer as well as in the UI.
 - Do not expose password hashes, private contact details, moderation notes, or payment secrets through public API responses.
-- Recommended core entities: User, ArtistProfile, Gig, GigApplication, CollaborationRequest, AvailabilityBlock, Booking, Conversation, ConversationParticipant, Message, Review, Report, and BookingStatusHistory. Conversation context and participant membership must be checked on every message read/write. Payment is not needed until its phase begins.
+- Recommended core entities: User, ArtistProfile, ArtistCollaborationPreferences, Gig, GigApplication, AvailabilityBlock, Booking, Conversation, ConversationParticipant, Message, Review, Report, and BookingStatusHistory. Conversation context and participant membership must be checked on every message read/write. Payment is not needed until its phase begins.
 
 ## 5. Technical Baseline
 
@@ -245,7 +244,7 @@ Keep the code layered within a small number of cohesive modules. Do not create a
 - **Performance:** paginate all browsable lists. For the pilot, target a p95 API response below 1 second for ordinary list/detail requests under 50 concurrent users, excluding external services.
 - **Accessibility and device support:** core flows usable on current mobile and desktop browsers; forms have labels, keyboard access, and readable validation feedback.
 - **Operations:** health endpoint, structured application logs, error logging without passwords/tokens/private message contents, and database backup plan before pilot.
-- **Testing:** automated coverage for authorization, state transitions, date conflicts (including concurrent acceptance), collaboration opt-in visibility, collaboration request transitions, private conversation membership, and one-review-per-booking rules.
+- **Testing:** automated coverage for authorization, state transitions, date conflicts (including concurrent acceptance), public collaborator visibility, profile opt-out, artist-only direct messaging, private conversation membership, and one-review-per-booking rules.
 
 ## 7. Delivery Plan
 
@@ -255,9 +254,9 @@ Use two-week iterations as a planning rhythm, not a promise of fixed completion 
 |---|---|---|---|
 | 0. Baseline | Reliable development foundation | Inspect current signup implementation; document current behavior; run build/tests; configure PostgreSQL and Flyway; CI build/test | A clean checkout can start locally, apply migrations, and pass CI |
 | 1. Accounts | Host and artist can access the app safely | Registration, login/logout, password hashing, role/ownership authorization, React auth screens | Tests prove duplicate email rejection, role restrictions, and protected routes |
-| 2. Artist catalogue | Approved artist profiles are browsable and collaboration-ready | Profile create/edit, performance roles/instruments, genres, collaboration opt-in, public detail page, admin approval workflow | Artist owns edits; unapproved profiles are not publicly discoverable; opted-out profiles are absent from collaborator search |
+| 2. Artist catalogue | Approved artist profiles are browsable and collaboration-ready | Profile create/edit, performance roles/instruments, genres/styles, roles sought, location/travel range, availability, collaboration opt-in, public detail page, admin approval workflow | Artist owns edits; unapproved or opted-out profiles are absent from collaborator discovery |
 | 3. Gigs | Hosts can publish real opportunities | Gig create/edit/close, gig detail/list, application submission and host applicant view | Host ownership and duplicate-application rules pass |
-| 4. Discovery and contact | Hosts find artists; artists find gigs and collaborators | Search/filter/pagination, host/artist inquiry threads, artist collaborator discovery and requests, basic email alerts if configured | A host can contact an artist; an artist can apply to a gig and send a collaboration request; accepted collaboration opens a private thread |
+| 4. Discovery and contact | Hosts find artists; artists find gigs and collaborators | Search/filter/pagination, public collaborator listings, direct artist messaging, host/artist inquiry threads, basic email alerts if configured | Visitors can browse opted-in collaborators; an artist can message another artist; private threads are visible only to participants |
 | 5. Booking and availability | Agreement is recorded without payment | Booking requests from both entry paths, status transitions, availability blocks, conflict protection | State-machine and concurrent date-conflict tests pass |
 | 6. Trust and pilot readiness | Users can build trust and admin can moderate | Completion, reviews, reports, moderation, mobile/accessibility pass, staging deployment | End-to-end host and artist journeys pass; backup and support process documented |
 | Pilot | Validate demand before expanding | Recruit artists and hosts in one city; observe real use; collect feedback; fix friction | Review conversion, response, booking, and cancellation data before adding Phase 2 |
@@ -269,7 +268,7 @@ Track these from the first pilot, even if the sample is small:
 - Number of approved, active artist profiles and open gigs.
 - Search-to-inquiry and application-to-booking conversion.
 - Median time to first response to an inquiry or application.
-- Artist collaborator searches, collaboration requests sent/accepted, and time to first response.
+- Collaborator profile views/searches, artist-to-artist conversations started, response rate, and collaborations that proceed to separate event bookings.
 - Percentage of accepted bookings completed, cancelled, or expired.
 - Profile and gig completion rates; most common abandonment point.
 - User-reported trust, confusing steps, and off-platform contact/payment issues.
@@ -280,8 +279,8 @@ Set numerical success thresholds after recruiting the first cohort; otherwise ea
 
 1. **Launch geography:** one city and a few categories. Confirm based on your personal network and available pilot users.
 2. **Payment:** no in-app payment in the pilot; clearly disclose that Gigged does not hold funds or mediate refunds.
-3. **Contact:** keep contact inside private asynchronous threads by default; users may voluntarily share contact details. Artist collaboration messages are restricted to the two artists who accepted the request.
-4. **Collaboration opt-in:** proposed default is that an artist must explicitly enable "open to collaboration" before appearing in artist-to-artist search. Confirm whether profile approval is also required; this plan assumes it is.
+3. **Contact:** keep contact inside private asynchronous threads by default; users may voluntarily share contact details. Artist messaging is direct between signed-in artists, with no request-accept step.
+4. **Collaboration visibility:** approved artist profiles are publicly browsable only when the artist explicitly enables "open to collaboration". Signing in as an ARTIST is required to send a message.
 5. **Chat:** basic asynchronous messages are MVP; WebSocket/real-time chat is deferred.
 6. **Account roles:** one role per account for MVP; dual-role accounts later.
 7. **Verification:** manual admin approval based on profile completeness and sample links; do not collect government ID in the first version without a clear need and privacy process.
