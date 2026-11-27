@@ -1,0 +1,268 @@
+# Gigged: Refined Requirements and Project Plan
+
+**Version:** 0.2  
+**Status:** Working baseline for a first pilot  
+**Source:** Gigged Product & Technical Design Document, version 0.1
+
+This document turns the original vision into a smaller, testable first release. Decisions marked **Proposed default** are recommendations, not settled business or legal decisions.
+
+## 1. Product Goal
+
+Gigged helps event hosts in one launch area find suitable performers and helps performers find relevant event opportunities. Both sides can share event details, agree on a booking, and build a track record through completed-booking reviews.
+
+### Pilot promise
+
+- Hosts can discover artist profiles and publish gigs.
+- Artists can discover gigs and express interest.
+- Hosts and artists can exchange an inquiry and agree on booking details.
+- The platform records booking status and reviews.
+- The pilot does **not** process payments or guarantee payment, refunds, or escrow protection.
+
+This keeps the pilot contact-first while avoiding a promise of payment protection before payments exist.
+
+### Initial audience
+
+- **Hosts:** people or organisers planning a private, wedding, community, or corporate event.
+- **Artists:** individual performers or groups offering live entertainment.
+- **Admin:** the project owner, responsible for basic artist approval and content moderation.
+
+**Proposed default:** pilot in one city with two or three artist categories. Choose the city and categories based on where you can personally recruit both sides.
+
+## 2. Scope
+
+### MVP: required for a useful pilot
+
+1. Email/password registration and login for host and artist accounts.
+2. Role-protected actions; admin accounts cannot be created through public registration.
+3. Artist profile creation and editing, with bio, category, genres, city, indicative price, and sample links.
+4. Manual artist approval and a visible verified status controlled by an admin.
+5. Host gig creation, editing, closing, and viewing.
+6. Public artist discovery and open-gig browsing with category, city, date, and price/budget filters.
+7. Gig applications and host review of applicants.
+8. A basic, non-real-time inquiry/message thread so users can make contact without exposing private contact details by default.
+9. Booking requests with agreed event date, location, and price, plus accept, decline, cancel, expire, and complete actions.
+10. Artist availability blocks and booking conflict checks.
+11. One host review per completed booking; public rating and review display.
+12. Basic admin tools to approve artists and hide/remove reported content.
+13. Responsive web UI, paginated lists, input validation, consistent API errors, and automated tests for booking rules.
+14. Basic email notification for a new inquiry or booking request and its response, if a mail provider is available. The in-app inbox remains the source of truth.
+
+### Explicitly out of MVP
+
+- Online payments, deposits, escrow, refunds, payouts, commissions, invoices, and coupons.
+- Real-time chat, typing/read indicators, and file sharing in messages.
+- Direct image/video uploads; use validated external sample links initially.
+- Recommendations, AI features, semantic search, and automated trust scoring.
+- Multi-artist bookings, custom packages, subscriptions, boosts, and native mobile apps.
+- Nationwide launch, multiple languages, and complex organisation/team accounts.
+
+### Later phases
+
+- **Phase 2:** payment provider integration after payment, cancellation, refund, and legal/compliance rules are defined; real-time chat if pilot usage warrants it; cloud media storage; richer notifications.
+- **Phase 3:** recommendations, artist packages, multi-artist bookings, payout/reporting tools, language support, and mobile app only if user evidence supports them.
+
+## 3. User Stories and Acceptance Criteria
+
+### Accounts and access
+
+**REQ-01: Register and sign in**  
+As a host or artist, I can create an account and sign in so I can use role-specific features.
+
+- Registration requires name, valid email, password, and selected role (HOST or ARTIST).
+- Email addresses are unique; passwords are stored using a password-hashing algorithm, never as plain text.
+- Invalid input returns field-level errors and does not create an account.
+- Public registration cannot create an ADMIN account.
+- A signed-in user can sign out; protected actions reject unauthenticated requests.
+
+### Artist catalogue
+
+**REQ-02: Manage artist profile**  
+As an artist, I can create and edit my public profile so hosts can assess whether I fit an event.
+
+- Required fields: display name, primary category, city, and short bio.
+- Optional fields: genres, indicative starting price in INR, external sample links, and additional details.
+- Only the profile owner can edit it.
+- A profile is not shown in public discovery until it meets required-field validation and passes the configured approval rule.
+- The UI labels price as indicative and explains that final terms are agreed directly.
+
+**REQ-03: Verify an artist**  
+As an admin, I can approve or reject an artist profile and record the decision.
+
+- Only admins can change approval status.
+- The public profile shows a verified badge only after approval.
+- Rejected profiles are not returned in public discovery; the artist can see the decision and update the profile.
+
+### Gigs and discovery
+
+**REQ-04: Publish a gig**  
+As a host, I can publish an event brief so relevant artists can find it.
+
+- Required fields: title, event type, category needed, event date, city, and description.
+- Budget is optional but, when supplied, minimum must not exceed maximum; currency is INR for the pilot.
+- A gig must have a future event date to be published.
+- Only its host can edit or close it.
+- Closed, filled, or expired gigs do not appear in the default open-gig results.
+
+**REQ-05: Discover artists and gigs**  
+As a user, I can browse public profiles and open gigs and narrow results using filters.
+
+- Artist filters: category, city, indicative price range, and event date.
+- Gig filters: category, city, event date range, and budget range.
+- Filters can be combined; results are paginated and have a stable default sort.
+- Empty results show a useful empty state rather than an error.
+- Public browsing does not reveal private email addresses or phone numbers.
+
+**REQ-06: Apply to a gig**  
+As an artist, I can submit one application to an open gig and optionally include a quote and note.
+
+- Only an artist with a visible profile can apply.
+- An artist cannot submit duplicate active applications to the same gig.
+- The artist can withdraw an application until the host has acted on it.
+- Only the gig's host can view and update its applications.
+- Accepting an application starts a booking request with the proposed terms; it does not silently create a confirmed booking.
+
+### Contact and booking
+
+**REQ-07: Contact and exchange booking terms**  
+As a host or artist, I can start an inquiry and exchange messages about a potential event.
+
+- A signed-in host can contact an artist; a signed-in artist can contact a gig's host.
+- Only the two participants and admins with a moderation need can access the thread.
+- Messages are plain text with a documented maximum length; links are treated as untrusted input.
+- The MVP thread is asynchronous, not real-time. Contact details remain private unless a user chooses to share them.
+
+**REQ-08: Request and manage a booking**  
+As a host, I can request an artist for a specific event; as an artist, I can accept or decline that request.
+
+- A request records artist, host, event date, location, agreed/proposed price, currency, and created/updated timestamps.
+- Both direct requests and accepted gig applications use the same booking record and rules.
+- The artist can accept or decline a pending request. The host can cancel a pending request.
+- Either participant can request cancellation after acceptance; the other participant is notified and the outcome is recorded. The pilot does not calculate a refund.
+- The host can mark an accepted booking complete after the event. The artist can confirm completion or report a problem; admin can resolve the recorded status for the pilot.
+- Every status change is authorized, validated, and timestamped.
+
+**MVP booking statuses:** `REQUESTED`, `ACCEPTED`, `DECLINED`, `CANCELLED`, `EXPIRED`, `COMPLETED`.
+
+- `REQUESTED` can become `ACCEPTED`, `DECLINED`, `CANCELLED`, or `EXPIRED`.
+- `ACCEPTED` can become `CANCELLED` or `COMPLETED`.
+- Terminal states cannot be reopened through ordinary user actions.
+- `PAID`, `REFUNDED`, and `DISPUTED` are deferred until payment and support policies exist. `REVIEWED` is represented by a separate review record, not a booking status.
+
+**REQ-09: Prevent date conflicts**  
+As an artist, I cannot accept overlapping bookings or accept a booking on a blocked date.
+
+- The MVP treats an event date as a whole-day commitment; event times and multi-day events are deferred.
+- An accepted booking cannot overlap another accepted booking for the same artist on that date.
+- The conflict check happens atomically when accepting, so two simultaneous requests cannot both be accepted.
+- Pending requests do not reserve a date, but the artist is shown any pending requests for that date.
+
+**REQ-10: Manage availability**  
+As an artist, I can block and unblock dates I am unavailable.
+
+- Artists can only change their own availability.
+- A date with an accepted booking cannot be blocked.
+- A blocked date cannot be accepted for a new booking.
+
+### Reviews and moderation
+
+**REQ-11: Review a completed booking**  
+As the host, I can review the artist after a completed booking.
+
+- Only the host on a completed booking can submit a review.
+- A booking can have at most one host review; rating must be an integer from 1 to 5.
+- Reviews may be edited for a short configurable period, but cannot be duplicated. **Proposed default:** allow editing for 48 hours after submission.
+- Artist replies and two-sided reviews are deferred.
+
+**REQ-12: Report and moderate content**  
+As a user, I can report a profile, gig, or message; as an admin, I can review the report and hide content.
+
+- Reports record reporter, target, reason, timestamp, and resolution.
+- Only admins can hide content or change a report's resolution.
+- Moderation actions are recorded for audit; hidden content is not returned publicly.
+- A report is not an automatic finding of wrongdoing.
+
+## 4. Core Product Rules and Data Notes
+
+- One account has one role in the MVP. Keep the model extensible for a future user to hold both HOST and ARTIST roles, but do not build role switching now.
+- Use separate application and booking records: an application expresses interest; a booking represents a specific agreement with event terms.
+- Store money as integer minor units (paise) or a decimal type with explicit precision, never floating point. Store currency explicitly, even though the pilot uses INR.
+- Keep an audit trail for booking status changes and admin moderation actions.
+- Enforce uniqueness and ownership in the database/service layer as well as in the UI.
+- Do not expose password hashes, private contact details, moderation notes, or payment secrets through public API responses.
+- Recommended core entities: User, ArtistProfile, Gig, GigApplication, AvailabilityBlock, Booking, Conversation, Message, Review, Report, and BookingStatusHistory. Payment is not needed until its phase begins.
+
+## 5. Technical Baseline
+
+Retain the proposed stack unless the existing repository gives a strong reason to change it:
+
+- Backend: Java and Spring Boot, organized as a modular monolith by domain.
+- Persistence: PostgreSQL with Flyway from the beginning of persistent schema work. H2 may remain useful for fast tests, but should not be the only database used to validate migrations and query behavior.
+- Frontend: React responsive web app.
+- API: REST endpoints, request/response DTOs, bean validation, centralized error responses, and OpenAPI documentation.
+- Security: Spring Security, BCrypt or equivalent password hashing, role and ownership checks. Choose a safe token/session approach before implementation; do not store long-lived credentials in browser local storage.
+- Testing: JUnit 5, Mockito, Spring Boot integration tests, and frontend tests for core forms/flows.
+- Delivery: GitHub Actions to build and test. Add a simple staging deployment before inviting pilot users.
+
+Keep the code layered within a small number of cohesive modules. Do not create a separate controller/service/repository/entity package for every concept before there is real complexity; clear ownership and testable boundaries matter more than package count.
+
+## 6. Non-Functional Requirements
+
+- **Security:** validate all inputs; authorize every write and private read by role and ownership; rate-limit login and message/report endpoints where practical; never commit secrets.
+- **Privacy:** expose only public profile fields; provide a way to deactivate an account and document what data is retained. Get qualified advice before processing payments or collecting identity documents.
+- **Reliability:** booking acceptance and date-conflict checks are transactional; repeated requests must not create duplicate applications, bookings, or reviews.
+- **Performance:** paginate all browsable lists. For the pilot, target a p95 API response below 1 second for ordinary list/detail requests under 50 concurrent users, excluding external services.
+- **Accessibility and device support:** core flows usable on current mobile and desktop browsers; forms have labels, keyboard access, and readable validation feedback.
+- **Operations:** health endpoint, structured application logs, error logging without passwords/tokens/private message contents, and database backup plan before pilot.
+- **Testing:** automated coverage for authorization, state transitions, date conflicts (including concurrent acceptance), and one-review-per-booking rules.
+
+## 7. Delivery Plan
+
+Use two-week iterations as a planning rhythm, not a promise of fixed completion dates for a solo project. Each sprint should end with a working, demonstrable slice.
+
+| Sprint | Outcome | Main work | Exit check |
+|---|---|---|---|
+| 0. Baseline | Reliable development foundation | Inspect current signup implementation; document current behavior; run build/tests; configure PostgreSQL and Flyway; CI build/test | A clean checkout can start locally, apply migrations, and pass CI |
+| 1. Accounts | Host and artist can access the app safely | Registration, login/logout, password hashing, role/ownership authorization, React auth screens | Tests prove duplicate email rejection, role restrictions, and protected routes |
+| 2. Artist catalogue | Approved artist profiles are browsable | Profile create/edit, validation, public detail page, admin approval workflow | Artist owns edits; unapproved profiles are not publicly discoverable |
+| 3. Gigs | Hosts can publish real opportunities | Gig create/edit/close, gig detail/list, application submission and host applicant view | Host ownership and duplicate-application rules pass |
+| 4. Discovery and contact | Both sides can find and contact each other | Search/filter/pagination, inquiry threads, basic email alerts if configured | A host can find an artist and send an inquiry; an artist can find/apply to a gig |
+| 5. Booking and availability | Agreement is recorded without payment | Booking requests from both entry paths, status transitions, availability blocks, conflict protection | State-machine and concurrent date-conflict tests pass |
+| 6. Trust and pilot readiness | Users can build trust and admin can moderate | Completion, reviews, reports, moderation, mobile/accessibility pass, staging deployment | End-to-end host and artist journeys pass; backup and support process documented |
+| Pilot | Validate demand before expanding | Recruit artists and hosts in one city; observe real use; collect feedback; fix friction | Review conversion, response, booking, and cancellation data before adding Phase 2 |
+
+### Suggested pilot measures
+
+Track these from the first pilot, even if the sample is small:
+
+- Number of approved, active artist profiles and open gigs.
+- Search-to-inquiry and application-to-booking conversion.
+- Median time to first response to an inquiry or application.
+- Percentage of accepted bookings completed, cancelled, or expired.
+- Profile and gig completion rates; most common abandonment point.
+- User-reported trust, confusing steps, and off-platform contact/payment issues.
+
+Set numerical success thresholds after recruiting the first cohort; otherwise early targets risk measuring recruitment capacity rather than product usefulness.
+
+## 8. Proposed Defaults and Decisions to Confirm
+
+1. **Launch geography:** one city and a few categories. Confirm based on your personal network and available pilot users.
+2. **Payment:** no in-app payment in the pilot; clearly disclose that Gigged does not hold funds or mediate refunds.
+3. **Contact:** keep contact inside a basic message thread by default; users may voluntarily share contact details. This avoids publishing phone/email addresses.
+4. **Chat:** basic asynchronous messages are MVP; WebSocket/real-time chat is deferred.
+5. **Account roles:** one role per account for MVP; dual-role accounts later.
+6. **Verification:** manual admin approval based on profile completeness and sample links; do not collect government ID in the first version without a clear need and privacy process.
+7. **Availability:** whole-day availability and one-day events for MVP; add event times and multi-day bookings when user evidence requires them.
+8. **Completion and cancellation:** define the exact confirmation window and what happens when one party disagrees before pilot. No refund percentage is needed until payments exist.
+9. **Email verification:** decide whether to require verified email before posting/contacting; do not block pilot flows without a working delivery path.
+10. **Legal and privacy:** before a public pilot, publish basic terms/privacy information and obtain appropriate advice for India-specific data protection, consumer, tax, and payment obligations. This plan is not legal advice.
+
+## 9. Definition of Done
+
+A feature is done when:
+
+- Its acceptance criteria are met and role/ownership behavior is tested.
+- Backend validation and UI error, loading, empty, and success states are present.
+- Relevant unit/integration tests pass and CI is green.
+- API documentation and user-facing behavior agree.
+- No secrets or private data are exposed in logs or responses.
+- The feature is deployed to staging and demonstrated through its end-to-end user journey.
