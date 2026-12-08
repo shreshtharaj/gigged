@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Brand from '../../shared/components/Brand.jsx'
+import IndianCityDatalist from '../../shared/components/IndianCityDatalist.jsx'
 
 const categories = [
   {
@@ -68,13 +69,15 @@ export default function LandingPage({ onBrowseArtists, onBrowseGigs, onSignIn, o
             </label>
             <label>
               <span>In or around</span>
-              <select value={city} onChange={(event) => setCity(event.target.value)}>
-                <option value="">Any city</option>
-                <option value="Bengaluru">Bengaluru</option>
-                <option value="Mysuru">Mysuru</option>
-                <option value="Mumbai">Mumbai</option>
-                <option value="Hyderabad">Hyderabad</option>
-              </select>
+              <input
+                list="landing-city-suggestions"
+                value={city}
+                onChange={(event) => setCity(event.target.value)}
+                placeholder="Any city"
+                autoComplete="address-level2"
+                maxLength={100}
+              />
+              <IndianCityDatalist id="landing-city-suggestions" />
             </label>
             <button type="submit" aria-label="Search artists">Search <span aria-hidden="true">→</span></button>
           </form>
