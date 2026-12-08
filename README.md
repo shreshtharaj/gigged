@@ -95,6 +95,8 @@ Open `http://localhost:5173`. Vite proxies `/api` requests to the backend.
 | GET | `/api/artists/{profileId}/reviews` | Public |
 | POST | `/api/reports` | Authenticated |
 | GET/PATCH | `/api/admin/reports` and `/api/admin/reports/{reportId}` | ADMIN only |
+| GET/POST | `/api/inquiries` | HOST or ARTIST participant |
+| GET/POST | `/api/inquiries/{conversationId}/messages` | HOST or ARTIST participant only |
 
 Passwords are hashed with BCrypt. The app uses stateless bearer JWTs; the React client keeps its token in memory and clears it on sign out. H2 is an in-memory database, so account and revoked-token records are lost when the backend stops. Hibernate creates the current schema; Flyway migrations are intentionally deferred until the planned PostgreSQL migration.
 
@@ -110,7 +112,10 @@ cd backend
 $env:GIGGED_DATABASE_URL = 'jdbc:postgresql://localhost:5432/gigged'
 $env:GIGGED_DATABASE_USERNAME = 'gigged'
 $env:GIGGED_DATABASE_PASSWORD = 'gigged'
-mvn spring-boot:run -Dspring-boot.run.profiles=postgresql
+$env:GIGGED_DEMO_DATA_ENABLED = 'false'
+$env:SPRING_PROFILES_ACTIVE = 'postgresql'
+$env:JAVA_TOOL_OPTIONS = '-Duser.timezone=UTC'
+mvn spring-boot:run
 ```
 
 Production deployments must set `GIGGED_DATABASE_URL`, `GIGGED_DATABASE_USERNAME`, `GIGGED_DATABASE_PASSWORD`, `GIGGED_JWT_SECRET`, and `GIGGED_CORS_ALLOWED_ORIGIN`. Flyway migrations are in [db/migration/](/C:/Users/shres/Desktop/PROJECTS%20%28JAVA%29/Gigged/backend/src/main/resources/db/migration).

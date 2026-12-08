@@ -5,6 +5,7 @@ import ArtistDirectory from './components/ArtistDirectory.jsx'
 import ArtistProfileEditor from './components/ArtistProfileEditor.jsx'
 import GigDirectory from '../gig/GigDirectory.jsx'
 import ArtistBookings from '../booking/ArtistBookings.jsx'
+import InquiryInbox from '../inquiry/InquiryInbox.jsx'
 import './artist.css'
 
 const views = [
@@ -13,6 +14,7 @@ const views = [
   ['messages', 'Messages'],
   ['gigs', 'Open gigs'],
   ['bookings', 'Bookings'],
+  ['inquiries', 'Inquiries'],
 ]
 
 export default function ArtistWorkspace({ session, busy, onSignOut }) {
@@ -64,6 +66,9 @@ export default function ArtistWorkspace({ session, busy, onSignOut }) {
         )}
         {view === 'bookings' && (
           <ArtistBookings accessToken={session.accessToken} />
+        )}
+        {view === 'inquiries' && (
+          <InquiryInbox accessToken={session.accessToken} role="ARTIST" />
         )}
       </div>
     </main>

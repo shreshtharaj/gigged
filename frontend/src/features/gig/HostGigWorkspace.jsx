@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import Brand from '../../shared/components/Brand.jsx'
 import { closeGig, createGig, getGigApplications, getMyGigs, decideGigApplication, updateGig } from './gigApi.js'
 import HostBookings from '../booking/HostBookings.jsx'
+import InquiryInbox from '../inquiry/InquiryInbox.jsx'
 import './gig.css'
 
 const emptyGig = {
@@ -186,6 +187,7 @@ export default function HostGigWorkspace({ session, onSignOut }) {
             </div>
           )}
           <HostBookings accessToken={session.accessToken} />
+          <InquiryInbox accessToken={session.accessToken} role="HOST" />
         </aside>
       </div>
     </main>

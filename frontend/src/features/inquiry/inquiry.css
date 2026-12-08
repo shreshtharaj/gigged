@@ -1,0 +1,23 @@
+.inquiry-inbox { margin-top: 24px; }
+.inquiry-start { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }
+.inquiry-start textarea { grid-column: 1 / -1; min-height: 72px; resize: vertical; }
+.inquiry-start input, .inquiry-start textarea { padding: 9px 10px; border: 1px solid #d9d9cf; background: var(--white); }
+.inquiry-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 420px; border: 1px solid var(--line); background: var(--white); }
+.inquiry-layout aside { border-right: 1px solid var(--line); background: #fbfaf6; }
+.inquiry-layout aside button { display: grid; width: 100%; gap: 4px; padding: 12px; border: 0; border-bottom: 1px solid var(--line); color: var(--ink); text-align: left; background: transparent; }
+.inquiry-layout aside button.selected { border-left: 3px solid var(--green); background: #eaf1ec; }
+.inquiry-layout aside small { color: var(--muted); }
+.inquiry-thread { display: flex; min-width: 0; flex-direction: column; }
+.inquiry-thread header { display: flex; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.inquiry-thread header span { color: var(--muted); font-size: 11px; }
+.inquiry-history { display: grid; flex: 1; align-content: start; gap: 8px; overflow: auto; padding: 14px; }
+.inquiry-history article { max-width: 80%; padding: 8px 10px; border: 1px solid var(--line); background: #f7f6f0; }
+.inquiry-history p { margin: 0; font-size: 12px; }
+.inquiry-history time { display: block; margin-top: 5px; color: var(--muted); font-size: 9px; }
+.inquiry-thread form { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--line); }
+.inquiry-thread form textarea { min-height: 42px; flex: 1; resize: vertical; padding: 8px; border: 1px solid #d9d9cf; }
+@media (max-width: 620px) {
+  .inquiry-start, .inquiry-layout { grid-template-columns: minmax(0, 1fr); }
+  .inquiry-layout aside { border-right: 0; border-bottom: 1px solid var(--line); }
+  .inquiry-start textarea { grid-column: auto; }
+}
