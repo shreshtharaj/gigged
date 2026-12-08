@@ -10,16 +10,21 @@ Gigged MVP in progress: Spring Boot API and React client backed by PostgreSQL an
 
 ## Run the backend
 
-Start PostgreSQL, then run the backend from the repository root:
+Set a unique local-only database password, then start PostgreSQL and the backend from the repository root:
 
 ```powershell
+$bytes = New-Object byte[] 32
+$rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($bytes)
+$env:GIGGED_DATABASE_PASSWORD = [Convert]::ToBase64String($bytes)
+$rng.Dispose()
 docker compose up -d postgres
 cd backend
 $env:JAVA_TOOL_OPTIONS = '-Duser.timezone=UTC'
 mvn spring-boot:run
 ```
 
-The default PostgreSQL connection uses the local Docker Compose credentials. Override `GIGGED_DATABASE_URL`, `GIGGED_DATABASE_USERNAME`, and `GIGGED_DATABASE_PASSWORD` for other environments.
+The local Compose database uses the `gigged` database and username. Its password is required through `GIGGED_DATABASE_PASSWORD`, and its host port is bound only to `127.0.0.1`. Keep this password local and do not reuse it in deployed environments. An existing PostgreSQL volume keeps its previously initialized password; changing the environment variable alone does not rotate that stored password. Older commits contained a fixed local-only password, which remains in Git history; never reuse it, and rotate any database password if it was used by a database reachable beyond localhost.
 
 The API starts at `http://localhost:8080`. If `GIGGED_JWT_SECRET` is not set, the backend generates a random signing key at startup. Tokens then become invalid when the backend restarts. To keep tokens valid across local restarts, set a Base64-encoded key of at least 32 bytes in the shell before starting the backend:
 
@@ -114,7 +119,6 @@ Artist profiles remain hidden from public discovery until an admin approves them
 The `postgresql` profile is activated by default. For local development, start PostgreSQL with Docker Compose as shown above. To connect to a different PostgreSQL instance, configure:
 
 ```powershell
-docker compose up -d postgres
 cd backend
 $env:GIGGED_DATABASE_URL = 'jdbc:postgresql://db-host:5432/gigged'
 $env:GIGGED_DATABASE_USERNAME = 'your-database-user'

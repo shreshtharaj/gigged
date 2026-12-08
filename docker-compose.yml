@@ -4,9 +4,9 @@ services:
     environment:
       POSTGRES_DB: gigged
       POSTGRES_USER: gigged
-      POSTGRES_PASSWORD: gigged
+      POSTGRES_PASSWORD: ${GIGGED_DATABASE_PASSWORD:?Set a local-only GIGGED_DATABASE_PASSWORD before running Docker Compose}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - gigged-postgres:/var/lib/postgresql/data
 

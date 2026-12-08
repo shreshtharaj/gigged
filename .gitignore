@@ -2,8 +2,8 @@ backend/target/
 backend/uploads/
 frontend/node_modules/
 frontend/dist/
-frontend/.env
-frontend/.env.*
+.env
+.env.*
 !.env.example
 .idea/
 *.iml
