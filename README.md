@@ -123,7 +123,7 @@ $env:JAVA_TOOL_OPTIONS = '-Duser.timezone=UTC'
 mvn spring-boot:run
 ```
 
-Production deployments must set `GIGGED_DATABASE_URL`, `GIGGED_DATABASE_USERNAME`, `GIGGED_DATABASE_PASSWORD`, `GIGGED_JWT_SECRET`, and `GIGGED_CORS_ALLOWED_ORIGIN`. Flyway migrations are in [db/migration/](backend/src/main/resources/db/migration/).
+Production deployments must set the database connection, `GIGGED_JWT_SECRET`, and `GIGGED_CORS_ALLOWED_ORIGIN`. Flyway migrations are in [db/migration/](backend/src/main/resources/db/migration/).
 
 Health is available at `/actuator/health`; API documentation is available at `/api/docs/ui`.
 
@@ -139,6 +139,28 @@ $env:GEMINI_MODEL = 'gemini-3.5-flash-lite'
 cd backend
 mvn spring-boot:run
 ```
+
+## Deploy on Railway
+
+The root [Dockerfile](Dockerfile) builds the React frontend and packages it with Spring Boot, so the website, `/api`, and `/media` share one origin. Railway's PostgreSQL service supplies the database; Flyway initializes and updates the schema on startup.
+
+1. Create a Railway project, add a PostgreSQL service, and deploy this GitHub repository as a service using the repository root. Railway uses `railway.json` and the root Dockerfile.
+2. Add these variables to the application service, replacing `Postgres` if you named the database service differently:
+
+   ```text
+   GIGGED_DATABASE_URL=jdbc:postgresql://${{Postgres.PGHOST}}:${{Postgres.PGPORT}}/${{Postgres.PGDATABASE}}
+   GIGGED_DATABASE_USERNAME=${{Postgres.PGUSER}}
+   GIGGED_DATABASE_PASSWORD=${{Postgres.PGPASSWORD}}
+   GIGGED_JWT_SECRET=<a private Base64-encoded key of at least 32 bytes>
+   GIGGED_CORS_ALLOWED_ORIGIN=https://${{RAILWAY_PUBLIC_DOMAIN}}
+   GIGGED_MEDIA_DIRECTORY=/data/uploads
+   ```
+
+   Generate a JWT key locally with `node -e "console.log(require('crypto').randomBytes(48).toString('base64'))"` and paste it directly into Railway's variable editor. Never commit it or share it in chat. Set `GEMINI_API_KEY` there only if you want to enable AI bio drafts.
+3. Generate a public domain for the application service. The CORS origin variable above uses Railway's `RAILWAY_PUBLIC_DOMAIN`; alternatively, set it to the exact `https://` URL Railway assigns.
+4. Attach a Railway volume to the application service at `/data`. This preserves uploaded profile photos across deployments. Railway's PostgreSQL service persists database records separately.
+
+Railway routes traffic to the container's `PORT`; health checks use `/actuator/health`. The PostgreSQL connection settings also support Railway's `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, and `PGPASSWORD` variables directly.
 
 ## Code organization
 
