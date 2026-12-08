@@ -3,8 +3,8 @@ import Brand from '../../../shared/components/Brand.jsx'
 
 const emptyForm = { name: '', email: '', password: '', confirmPassword: '' }
 
-export default function AuthForm({ busy, notice: externalNotice, onAuthenticate }) {
-  const [mode, setMode] = useState('register')
+export default function AuthForm({ busy, notice: externalNotice, initialMode = 'register', onAuthenticate }) {
+  const [mode, setMode] = useState(initialMode)
   const [role, setRole] = useState('ARTIST')
   const [form, setForm] = useState(emptyForm)
   const [fieldErrors, setFieldErrors] = useState({})

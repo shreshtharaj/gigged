@@ -1,0 +1,296 @@
+import { useEffect, useState } from 'react'
+import { getMyArtistProfile, searchArtists, startArtistConversation } from '../artistApi.js'
+import { submitReport } from '../../trust/trustApi.js'
+
+const emptyFilters = {
+  category: '',
+  city: '',
+  genre: '',
+  instrument: '',
+  style: '',
+  roleSeeking: '',
+  minPriceRupees: '',
+  maxPriceRupees: '',
+  availableDate: '',
+}
+
+const purposes = [
+  ['BAND_FORMATION', 'Form a band or group'],
+  ['ONE_OFF_EVENT', 'Work on a one-off event'],
+  ['SHORT_NOTICE_FILL_IN', 'Find a short-notice fill-in'],
+]
+
+function priceToPaise(value) {
+  if (!value) return ''
+  const parsed = Number(value)
+  return Number.isFinite(parsed) && parsed >= 0 ? String(Math.round(parsed * 100)) : ''
+}
+
+function ArtistCard({ profile, canMessage, onMessage, onReport }) {
+  return (
+    <article className="artist-card">
+      <div className="artist-card-head">
+        <div className="artist-avatar" aria-hidden="true">{profile.displayName.slice(0, 1).toUpperCase()}</div>
+        <div className="artist-card-title">
+          <h2>{profile.displayName}</h2>
+          <p>{profile.category} <span aria-hidden="true">·</span> {profile.city}</p>
+        </div>
+      </div>
+      <p className="artist-card-bio">{profile.bio}</p>
+      <div className="artist-card-data">
+        {profile.instruments.length > 0 && <span>{profile.instruments.join(' · ')}</span>}
+        {profile.genres.length > 0 && <span>{profile.genres.join(' · ')}</span>}
+        {profile.startingPricePaise != null && <span>From ₹{(profile.startingPricePaise / 100).toLocaleString('en-IN')}</span>}
+      </div>
+      {profile.openToCollaboration && (
+        <div className="collaboration-summary">
+          {profile.rolesSeeking.length > 0 && <p><b>Looking for</b> {profile.rolesSeeking.join(', ')}</p>}
+          {profile.preferredStyles.length > 0 && <p><b>Style</b> {profile.preferredStyles.join(', ')}</p>}
+          {profile.collaborationCity && <p><b>Based near</b> {profile.collaborationCity}{profile.travelRadiusKm ? ` · ${profile.travelRadiusKm} km range` : ''}</p>}
+          {profile.collaborationNote && <p className="collaboration-note">{profile.collaborationNote}</p>}
+          {profile.availableDates.length > 0 && <p><b>Available</b> {profile.availableDates.slice(0, 3).join(', ')}</p>}
+        </div>
+      )}
+      <div className="artist-card-footer">
+        <span>{profile.openToCollaboration ? 'Open to collaboration' : 'Available for bookings'}</span>
+        {canMessage && <button type="button" className="secondary-button" onClick={() => onMessage(profile)}>Message</button>}
+        {onReport && <button type="button" className="text-button report-button" onClick={() => onReport(profile)}>Report</button>}
+      </div>
+    </article>
+  )
+}
+
+function CollaboratorDialog({ profile, onClose, accessToken, onCreated }) {
+  const [purpose, setPurpose] = useState('BAND_FORMATION')
+  const [firstMessage, setFirstMessage] = useState('')
+  const [roleSought, setRoleSought] = useState('')
+  const [preferredStyle, setPreferredStyle] = useState('')
+  const [proposedDate, setProposedDate] = useState('')
+  const [city, setCity] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function submit(event) {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      const conversation = await startArtistConversation(accessToken, {
+        recipientProfileId: profile.id,
+        purpose,
+        firstMessage,
+        roleSought,
+        preferredStyle,
+        proposedDate: proposedDate || null,
+        city,
+      })
+      onCreated(conversation)
+    } catch (requestError) {
+      setError(requestError.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+      <section className="collaboration-dialog" role="dialog" aria-modal="true" aria-labelledby="collaboration-dialog-title">
+        <div className="workspace-heading-row">
+          <div>
+            <p className="eyebrow">START A CONVERSATION</p>
+            <h2 id="collaboration-dialog-title">Message {profile.displayName}</h2>
+          </div>
+          <button type="button" className="icon-close" aria-label="Close dialog" onClick={onClose}>×</button>
+        </div>
+        <form onSubmit={submit}>
+          <label className="artist-field">
+            <span>What are you looking to do?</span>
+            <select value={purpose} onChange={(event) => setPurpose(event.target.value)}>
+              {purposes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
+          <label className="artist-field">
+            <span>Your message</span>
+            <textarea required maxLength={2000} rows={4} value={firstMessage} onChange={(event) => setFirstMessage(event.target.value)} placeholder="Introduce yourself and what you're looking for" />
+          </label>
+          <details className="optional-context">
+            <summary>Add event or collaboration details</summary>
+            <div className="artist-form-grid">
+              <label className="artist-field"><span>Role sought</span><input value={roleSought} onChange={(event) => setRoleSought(event.target.value)} maxLength={80} /></label>
+              <label className="artist-field"><span>Style</span><input value={preferredStyle} onChange={(event) => setPreferredStyle(event.target.value)} maxLength={80} /></label>
+              <label className="artist-field"><span>Proposed date</span><input type="date" value={proposedDate} onChange={(event) => setProposedDate(event.target.value)} /></label>
+              <label className="artist-field"><span>City</span><input value={city} onChange={(event) => setCity(event.target.value)} maxLength={100} /></label>
+            </div>
+          </details>
+          {error && <p className="workspace-error" role="alert">{error}</p>}
+          <div className="dialog-actions">
+            <button type="button" className="secondary-button" onClick={onClose}>Cancel</button>
+            <button type="submit" className="primary-button" disabled={busy || firstMessage.trim().length === 0}>{busy ? 'Sending...' : 'Send message'}</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  )
+}
+
+export default function ArtistDirectory({
+  session = null,
+  initialCollaboratorsOnly = false,
+  onOpenConversation = () => {},
+  onSignIn = () => {},
+}) {
+  const [filters, setFilters] = useState(emptyFilters)
+  const [activeFilters, setActiveFilters] = useState({ collaboratorsOnly: initialCollaboratorsOnly })
+  const [collaboratorsOnly, setCollaboratorsOnly] = useState(initialCollaboratorsOnly)
+  const [ownProfileId, setOwnProfileId] = useState(null)
+  const [profiles, setProfiles] = useState([])
+  const [page, setPage] = useState(0)
+  const [pageInfo, setPageInfo] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [selectedProfile, setSelectedProfile] = useState(null)
+
+  useEffect(() => {
+    let active = true
+    if (session?.user.role === 'ARTIST') {
+      getMyArtistProfile(session.accessToken)
+        .then((profile) => { if (active) setOwnProfileId(profile.id) })
+        .catch(() => { if (active) setOwnProfileId(null) })
+    }
+    return () => { active = false }
+  }, [session])
+
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    setError('')
+    searchArtists(activeFilters, page, 12)
+      .then((result) => {
+        if (!active) return
+        setProfiles(result.content)
+        setPageInfo(result)
+      })
+      .catch((requestError) => { if (active) setError(requestError.message) })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [activeFilters, page])
+
+  function updateFilter(event) {
+    const { name, value } = event.target
+    setFilters((current) => ({ ...current, [name]: value }))
+  }
+
+  function search(event) {
+    event.preventDefault()
+    const nextFilters = {
+      collaboratorsOnly,
+      category: filters.category,
+      city: filters.city,
+      genre: filters.genre,
+      instrument: collaboratorsOnly ? filters.instrument : '',
+      style: collaboratorsOnly ? filters.style : '',
+      roleSeeking: collaboratorsOnly ? filters.roleSeeking : '',
+      availableDate: filters.availableDate,
+      minPricePaise: collaboratorsOnly ? '' : priceToPaise(filters.minPriceRupees),
+      maxPricePaise: collaboratorsOnly ? '' : priceToPaise(filters.maxPriceRupees),
+    }
+    setPage(0)
+    setActiveFilters(nextFilters)
+  }
+
+  function createdConversation(conversation) {
+    setSelectedProfile(null)
+    onOpenConversation(conversation.id)
+  }
+
+  async function reportProfile(profile) {
+    if (!session) {
+      onSignIn()
+      return
+    }
+    const reason = window.prompt('Why are you reporting this artist profile?')
+    if (!reason) return
+    try {
+      await submitReport(session.accessToken, 'ARTIST_PROFILE', profile.id, reason)
+      setError('')
+    } catch (requestError) {
+      setError(requestError.message)
+    }
+  }
+
+  const canMessage = session?.user.role === 'ARTIST'
+
+  return (
+    <section className="artist-directory" aria-labelledby="artist-directory-title">
+      <div className="workspace-heading-row">
+        <div>
+          <p className="eyebrow">THE ARTIST CATALOGUE</p>
+          <h1 id="artist-directory-title">Find your next connection.</h1>
+        </div>
+        {session?.user.role === 'ARTIST' && <span className="role-tag">ARTIST VIEW</span>}
+      </div>
+      <p className="workspace-intro">Browse artist profiles. Collaborator search only includes artists who opt in.</p>
+
+      <div className="directory-mode" role="group" aria-label="Artist search mode">
+        <button type="button" className={!collaboratorsOnly ? 'selected' : ''} aria-pressed={!collaboratorsOnly} onClick={() => setCollaboratorsOnly(false)}>All artists</button>
+        <button type="button" className={collaboratorsOnly ? 'selected' : ''} aria-pressed={collaboratorsOnly} onClick={() => setCollaboratorsOnly(true)}>Collaborators</button>
+      </div>
+
+      <form className="directory-filters" onSubmit={search}>
+        <label className="artist-field"><span>Category</span><input name="category" value={filters.category} onChange={updateFilter} placeholder="Music, dance..." /></label>
+        <label className="artist-field"><span>City</span><input name="city" value={filters.city} onChange={updateFilter} placeholder="City" /></label>
+        <label className="artist-field"><span>Genre or style</span><input name="genre" value={filters.genre} onChange={updateFilter} placeholder="Jazz, acoustic..." /></label>
+        {collaboratorsOnly ? (
+          <>
+            <label className="artist-field"><span>Instrument</span><input name="instrument" value={filters.instrument} onChange={updateFilter} placeholder="Guitar, voice..." /></label>
+            <label className="artist-field"><span>Role sought</span><input name="roleSeeking" value={filters.roleSeeking} onChange={updateFilter} placeholder="What you need" /></label>
+            <label className="artist-field"><span>Available on</span><input name="availableDate" type="date" value={filters.availableDate} onChange={updateFilter} /></label>
+          </>
+        ) : (
+          <>
+            <label className="artist-field"><span>Minimum price (INR)</span><input name="minPriceRupees" type="number" min="0" value={filters.minPriceRupees} onChange={updateFilter} /></label>
+            <label className="artist-field"><span>Maximum price (INR)</span><input name="maxPriceRupees" type="number" min="0" value={filters.maxPriceRupees} onChange={updateFilter} /></label>
+          </>
+        )}
+        <button type="submit" className="primary-button filter-submit">Search artists</button>
+      </form>
+
+      {error && <p className="workspace-error" role="alert">{error}</p>}
+      {loading ? <p className="workspace-state">Finding artists...</p> : (
+        profiles.length === 0 ? <p className="directory-empty">No profiles match these filters yet.</p> : (
+          <div className="artist-card-grid">
+            {profiles.map((profile) => (
+              <ArtistCard
+                key={profile.id}
+                profile={profile}
+                canMessage={canMessage && collaboratorsOnly && profile.id !== ownProfileId}
+                onMessage={setSelectedProfile}
+                onReport={session ? reportProfile : null}
+              />
+            ))}
+          </div>
+        )
+      )}
+
+      {pageInfo && pageInfo.totalPages > 1 && (
+        <div className="pagination-controls">
+          <button type="button" className="secondary-button" onClick={() => setPage((current) => Math.max(0, current - 1))} disabled={pageInfo.first}>Previous</button>
+          <span>Page {pageInfo.page + 1} of {pageInfo.totalPages}</span>
+          <button type="button" className="secondary-button" onClick={() => setPage((current) => current + 1)} disabled={pageInfo.last}>Next</button>
+        </div>
+      )}
+
+      {selectedProfile && session?.user.role === 'ARTIST' && (
+        <CollaboratorDialog
+          profile={selectedProfile}
+          accessToken={session.accessToken}
+          onClose={() => setSelectedProfile(null)}
+          onCreated={createdConversation}
+        />
+      )}
+      {!session && collaboratorsOnly && profiles.length > 0 && (
+        <p className="directory-signin-note"><button type="button" className="inline-link" onClick={onSignIn}>Sign in as an artist</button> to message collaborators.</p>
+      )}
+    </section>
+  )
+}

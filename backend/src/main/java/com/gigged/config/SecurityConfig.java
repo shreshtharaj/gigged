@@ -23,6 +23,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -65,6 +66,10 @@ public class SecurityConfig {
                                         authorize
                                                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                                                         .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
+                                                        .requestMatchers("/actuator/health", "/actuator/info", "/api/docs/**", "/api/docs/ui/**").permitAll()
+                                                        .requestMatchers("/api/artists/me/**", "/api/admin/**").authenticated()
+                                                        .requestMatchers(HttpMethod.GET, "/api/artists", "/api/artists/**").permitAll()
+                                                        .requestMatchers(HttpMethod.GET, "/api/gigs", "/api/gigs/**").permitAll()
                                                         .anyRequest().authenticated();
                                 })
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
@@ -85,7 +90,10 @@ public class SecurityConfig {
     @Bean
     CorsConfigurationSource corsConfigurationSource(GiggedProperties properties) {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(List.of(properties.cors().allowedOrigin()));
+        configuration.setAllowedOrigins(Arrays.stream(properties.cors().allowedOrigin().split(","))
+                .map(String::trim)
+                .filter(origin -> !origin.isBlank())
+                .toList());
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Authorization", "Content-Type"));
         configuration.setAllowCredentials(false);

@@ -1,0 +1,13 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Gigged Backend",
+            "request": "launch",
+            "mainClass": "com.gigged.GiggedApplication",
+            "projectName": "gigged-api",
+            "cwd": "${workspaceFolder}/backend"
+        }
+    ]
+}

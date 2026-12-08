@@ -1,0 +1,17 @@
+package com.gigged.artist.repository;
+
+import com.gigged.artist.model.ArtistProfile;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
+
+import java.util.Optional;
+import java.util.UUID;
+
+public interface ArtistProfileRepository extends JpaRepository<ArtistProfile, UUID>, JpaSpecificationExecutor<ArtistProfile> {
+    Optional<ArtistProfile> findByOwnerId(UUID ownerId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<ArtistProfile> findWithLockById(UUID id);
+}

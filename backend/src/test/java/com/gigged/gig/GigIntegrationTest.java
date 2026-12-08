@@ -1,0 +1,151 @@
+package com.gigged.gig;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+import java.time.LocalDate;
+import java.util.UUID;
+
+import static org.hamcrest.Matchers.is;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class GigIntegrationTest {
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Test
+    void hostCanPublishGigAndArtistCanApplyOnce() throws Exception {
+        String hostToken = register("HOST");
+        String artistToken = register("ARTIST");
+        createArtistProfile(artistToken);
+
+        MvcResult gigResult = mockMvc.perform(post("/api/host/gigs")
+                        .header("Authorization", "Bearer " + hostToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(gigJson("Test Wedding", "Bengaluru")))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode gig = objectMapper.readTree(gigResult.getResponse().getContentAsString());
+        String gigId = gig.get("id").asText();
+
+        mockMvc.perform(get("/api/gigs").param("city", "Bengaluru").param("size", "20"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].title").exists());
+
+        MvcResult applicationResult = mockMvc.perform(post("/api/gigs/{gigId}/applications", gigId)
+                        .header("Authorization", "Bearer " + artistToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quotedPricePaise\":500000,\"note\":\"Available for the date.\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("PENDING")))
+                .andReturn();
+        JsonNode application = objectMapper.readTree(applicationResult.getResponse().getContentAsString());
+
+        mockMvc.perform(post("/api/gigs/{gigId}/applications", gigId)
+                        .header("Authorization", "Bearer " + artistToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code", is("DUPLICATE_APPLICATION")));
+
+        mockMvc.perform(delete("/api/gigs/{gigId}/applications/{applicationId}", gigId, application.get("id").asText())
+                        .header("Authorization", "Bearer " + artistToken))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/host/gigs/{gigId}/applications", gigId)
+                        .header("Authorization", "Bearer " + hostToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].status", is("WITHDRAWN")));
+    }
+
+    @Test
+    void gigWritesRequireHostOwnership() throws Exception {
+        String hostToken = register("HOST");
+        String otherHostToken = register("HOST");
+        String artistToken = register("ARTIST");
+
+        MvcResult gigResult = mockMvc.perform(post("/api/host/gigs")
+                        .header("Authorization", "Bearer " + hostToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(gigJson("Owner Gig", "Mysuru")))
+                .andExpect(status().isOk())
+                .andReturn();
+        String gigId = objectMapper.readTree(gigResult.getResponse().getContentAsString()).get("id").asText();
+
+        mockMvc.perform(post("/api/host/gigs/{gigId}/close", gigId)
+                        .header("Authorization", "Bearer " + otherHostToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code", is("NOT_GIG_OWNER")));
+
+        mockMvc.perform(post("/api/host/gigs")
+                        .header("Authorization", "Bearer " + artistToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(gigJson("Wrong Role", "Mysuru")))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/gigs/{gigId}", gigId))
+                .andExpect(status().isOk());
+    }
+
+    private String register(String role) throws Exception {
+        String email = "%s-%s@example.com".formatted(role.toLowerCase(), UUID.randomUUID());
+        MvcResult result = mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Test %s","email":"%s","password":"gigged-pass-123","role":"%s"}
+                                """.formatted(role, email, role)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+    }
+
+    private void createArtistProfile(String token) throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/artists/me/profile")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "displayName":"Gig Applicant",
+                                  "category":"Music",
+                                  "city":"Bengaluru",
+                                  "bio":"Available for live events.",
+                                  "startingPricePaise":500000,
+                                  "genres":["Jazz"],
+                                  "instruments":["Voice"],
+                                  "openToCollaboration":false
+                                }
+                                """))
+                .andExpect(status().isOk());
+    }
+
+    private String gigJson(String title, String city) {
+        return """
+                {
+                  "title":"%s",
+                  "eventType":"Wedding",
+                  "category":"Music",
+                  "eventDate":"%s",
+                  "city":"%s",
+                  "description":"A live performance for a private celebration.",
+                  "budgetMinPaise":400000,
+                  "budgetMaxPaise":800000
+                }
+                """.formatted(title, LocalDate.now().plusDays(30), city);
+    }
+}
