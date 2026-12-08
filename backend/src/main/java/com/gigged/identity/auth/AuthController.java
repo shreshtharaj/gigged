@@ -33,7 +33,7 @@ public class AuthController {
 
     @GetMapping("/me")
     public AuthDtos.UserResponse currentUser(@AuthenticationPrincipal UserAccount user) {
-        return new AuthDtos.UserResponse(user.getId(), user.getName(), user.getEmail(), user.getRole(), user.getCreatedAt());
+        return new AuthDtos.UserResponse(user.getId(), user.getName(), user.getEmail(), user.getRole(), user.getCreatedAt(), user.getProfileImageUrl());
     }
 
     @PostMapping("/logout")

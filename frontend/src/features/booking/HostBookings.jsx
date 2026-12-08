@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
+import { searchArtists } from '../artist/artistApi.js'
 import { getHostBookings, hostBookingStatus, requestBooking } from './bookingApi.js'
 import { submitBookingReview } from '../trust/trustApi.js'
 import './booking.css'
 
 export default function HostBookings({ accessToken }) {
   const [bookings, setBookings] = useState([])
+  const [artists, setArtists] = useState([])
   const [request, setRequest] = useState({ artistProfileId: '', eventDate: '', location: '', proposedPricePaise: '' })
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -14,7 +16,12 @@ export default function HostBookings({ accessToken }) {
     setBookings(await getHostBookings(accessToken))
   }
 
-  useEffect(() => { load().catch((requestError) => setError(requestError.message)) }, [])
+  useEffect(() => {
+    load().catch((requestError) => setError(requestError.message))
+    searchArtists({}, 0, 50)
+      .then((result) => setArtists(result.content))
+      .catch((requestError) => setError(requestError.message))
+  }, [])
 
   function update(event) {
     setRequest((current) => ({ ...current, [event.target.name]: event.target.value }))
@@ -66,7 +73,13 @@ export default function HostBookings({ accessToken }) {
     <section className="booking-section">
       <h2>Bookings</h2>
       <form className="booking-request-form" onSubmit={submit}>
-        <label><span>Artist profile ID</span><input name="artistProfileId" value={request.artistProfileId} onChange={update} required /></label>
+        <label>
+          <span>Choose an artist</span>
+          <select name="artistProfileId" value={request.artistProfileId} onChange={update} required>
+            <option value="">Select an artist</option>
+            {artists.map((artist) => <option key={artist.id} value={artist.id}>{artist.displayName} · {artist.city}</option>)}
+          </select>
+        </label>
         <label><span>Event date</span><input name="eventDate" type="date" value={request.eventDate} onChange={update} required /></label>
         <label><span>Location</span><input name="location" value={request.location} onChange={update} required maxLength={200} /></label>
         <label><span>Proposed price (INR)</span><input name="proposedPricePaise" type="number" min="0" value={request.proposedPricePaise} onChange={update} /></label>

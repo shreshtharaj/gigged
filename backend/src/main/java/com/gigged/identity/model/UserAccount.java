@@ -32,6 +32,9 @@ public class UserAccount implements UserDetails {
     @Column(nullable = false, length = 254)
     private String email;
 
+    @Column(name = "profile_image_url", length = 500)
+    private String profileImageUrl;
+
     @Column(nullable = false)
     private String passwordHash;
 
@@ -65,6 +68,18 @@ public class UserAccount implements UserDetails {
 
     public String getName() {
         return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    public String getProfileImageUrl() {
+        return profileImageUrl;
+    }
+
+    public void setProfileImageUrl(String profileImageUrl) {
+        this.profileImageUrl = profileImageUrl;
     }
 
     public String getEmail() {

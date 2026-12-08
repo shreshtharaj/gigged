@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { searchArtists } from '../artist/artistApi.js'
+import { getMyGigs } from '../gig/gigApi.js'
 import { getInquiries, getInquiryMessages, sendInquiryMessage, startInquiry } from './inquiryApi.js'
 import './inquiry.css'
 
@@ -8,6 +10,8 @@ export default function InquiryInbox({ accessToken, role }) {
   const [messages, setMessages] = useState([])
   const [draft, setDraft] = useState('')
   const [start, setStart] = useState({ artistProfileId: '', gigId: '', firstMessage: '' })
+  const [artists, setArtists] = useState([])
+  const [gigs, setGigs] = useState([])
   const [error, setError] = useState('')
 
   async function load() {
@@ -17,6 +21,16 @@ export default function InquiryInbox({ accessToken, role }) {
   }
 
   useEffect(() => { load().catch((requestError) => setError(requestError.message)) }, [accessToken])
+
+  useEffect(() => {
+    if (role !== 'HOST') return
+    searchArtists({}, 0, 50)
+      .then((result) => setArtists(result.content))
+      .catch((requestError) => setError(requestError.message))
+    getMyGigs(accessToken)
+      .then(setGigs)
+      .catch((requestError) => setError(requestError.message))
+  }, [accessToken, role])
 
   useEffect(() => {
     if (!selectedId) {
@@ -35,7 +49,7 @@ export default function InquiryInbox({ accessToken, role }) {
       const conversation = await startInquiry(
         accessToken,
         start.artistProfileId,
-        start.gigId,
+        start.gigId || null,
         start.firstMessage,
       )
       setStart({ artistProfileId: '', gigId: '', firstMessage: '' })
@@ -71,8 +85,20 @@ export default function InquiryInbox({ accessToken, role }) {
       </div>
       {role === 'HOST' && (
         <form className="inquiry-start" onSubmit={submitStart}>
-          <input value={start.artistProfileId} onChange={(event) => setStart((current) => ({ ...current, artistProfileId: event.target.value }))} placeholder="Artist profile ID" required />
-          <input value={start.gigId} onChange={(event) => setStart((current) => ({ ...current, gigId: event.target.value }))} placeholder="Gig ID (optional)" />
+          <label>
+            <span>Choose an artist</span>
+            <select value={start.artistProfileId} onChange={(event) => setStart((current) => ({ ...current, artistProfileId: event.target.value }))} required>
+              <option value="">Select an artist</option>
+              {artists.map((artist) => <option key={artist.id} value={artist.id}>{artist.displayName} · {artist.city}</option>)}
+            </select>
+          </label>
+          <label>
+            <span>Link a gig <small>(optional)</small></span>
+            <select value={start.gigId} onChange={(event) => setStart((current) => ({ ...current, gigId: event.target.value }))}>
+              <option value="">No specific gig</option>
+              {gigs.filter((gig) => gig.status === 'OPEN').map((gig) => <option key={gig.id} value={gig.id}>{gig.title} · {gig.eventDate}</option>)}
+            </select>
+          </label>
           <textarea value={start.firstMessage} onChange={(event) => setStart((current) => ({ ...current, firstMessage: event.target.value }))} placeholder="Write an inquiry" maxLength={2000} required />
           <button type="submit" className="primary-button">Start inquiry</button>
         </form>

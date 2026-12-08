@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import Brand from '../../shared/components/Brand.jsx'
 import { closeGig, createGig, getGigApplications, getMyGigs, decideGigApplication, updateGig } from './gigApi.js'
 import HostBookings from '../booking/HostBookings.jsx'
 import InquiryInbox from '../inquiry/InquiryInbox.jsx'
+import IndianCityDatalist from '../../shared/components/IndianCityDatalist.jsx'
+import WorkspaceHeader from '../../shared/components/WorkspaceHeader.jsx'
 import './gig.css'
 
 const emptyGig = {
@@ -15,6 +16,13 @@ const emptyGig = {
   budgetMinPaise: '',
   budgetMaxPaise: '',
 }
+
+const gigTemplates = [
+  { label: 'Wedding', eventType: 'Wedding', category: 'Music', description: 'Live entertainment for a wedding celebration.' },
+  { label: 'Birthday', eventType: 'Birthday party', category: 'Music', description: 'A memorable live set for a birthday celebration.' },
+  { label: 'Corporate', eventType: 'Corporate event', category: 'Music', description: 'Live entertainment for a team or company event.' },
+  { label: 'Festival', eventType: 'Festival', category: 'Dance', description: 'A high-energy performance for a festival audience.' },
+]
 
 export default function HostGigWorkspace({ session, onSignOut }) {
   const [gigs, setGigs] = useState([])
@@ -62,6 +70,15 @@ export default function HostGigWorkspace({ session, onSignOut }) {
       budgetMinPaise: item.budgetMinPaise ?? '',
       budgetMaxPaise: item.budgetMaxPaise ?? '',
     })
+  }
+
+  function applyTemplate(template) {
+    setGig((current) => ({
+      ...current,
+      eventType: template.eventType,
+      category: template.category,
+      description: current.description || template.description,
+    }))
   }
 
   async function submit(event) {
@@ -118,29 +135,36 @@ export default function HostGigWorkspace({ session, onSignOut }) {
 
   return (
     <main className="gig-shell">
-      <header className="workspace-topbar">
-        <Brand />
-        <div className="workspace-account">
-          <span>{session.user.name}</span>
-          <span className="role-tag">HOST</span>
-          <button type="button" className="text-button" onClick={onSignOut}>Sign out</button>
-        </div>
-      </header>
+      <WorkspaceHeader session={session} onSignOut={onSignOut} />
+      <nav className="host-section-nav" aria-label="Host workspace sections">
+        <a href="#create-gig">Post a gig</a>
+        <a href="#my-gigs">My gigs</a>
+        <a href="#host-bookings">Bookings</a>
+        <a href="#host-inquiries">Inbox</a>
+      </nav>
       <div className="gig-layout">
-        <section>
+        <section id="create-gig">
           <p className="eyebrow">HOST WORKSPACE</p>
           <h1>{editingId ? 'Edit gig' : 'Publish a gig'}</h1>
           <form className="gig-form" onSubmit={submit}>
-            <label className="artist-field"><span>Title</span><input name="title" value={gig.title} onChange={updateField} required maxLength={150} /></label>
+            {!editingId && (
+              <div className="gig-template-picker">
+                <span>Start with a popular event</span>
+                <div>{gigTemplates.map((template) => <button key={template.label} type="button" className="choice-chip" onClick={() => applyTemplate(template)}>{template.label}</button>)}</div>
+              </div>
+            )}
+            <label className="artist-field"><span>Title</span><input name="title" value={gig.title} onChange={updateField} required maxLength={150} placeholder="e.g. Acoustic set for our wedding" /></label>
             <div className="artist-form-grid">
-              <label className="artist-field"><span>Event type</span><input name="eventType" value={gig.eventType} onChange={updateField} required maxLength={100} /></label>
-              <label className="artist-field"><span>Category</span><input name="category" value={gig.category} onChange={updateField} required maxLength={80} /></label>
+              <label className="artist-field"><span>Event type</span><input list="gig-event-suggestions" name="eventType" value={gig.eventType} onChange={updateField} required maxLength={100} placeholder="Choose or enter an event type" /></label>
+              <label className="artist-field"><span>Category</span><input list="gig-category-suggestions" name="category" value={gig.category} onChange={updateField} required maxLength={80} /></label>
+              <datalist id="gig-event-suggestions"><option value="Wedding" /><option value="Birthday party" /><option value="Corporate event" /><option value="Festival" /><option value="Private party" /></datalist>
+              <datalist id="gig-category-suggestions"><option value="Music" /><option value="Dance" /><option value="DJ" /><option value="Comedy" /></datalist>
               <label className="artist-field"><span>Event date</span><input name="eventDate" type="date" value={gig.eventDate} onChange={updateField} required /></label>
-              <label className="artist-field"><span>City</span><input name="city" value={gig.city} onChange={updateField} required maxLength={100} /></label>
+              <label className="artist-field"><span>City</span><input list="gig-city-suggestions" name="city" value={gig.city} onChange={updateField} required maxLength={100} placeholder="Start typing a city" /><IndianCityDatalist id="gig-city-suggestions" /></label>
               <label className="artist-field"><span>Minimum budget (INR)</span><input name="budgetMinPaise" type="number" min="0" value={gig.budgetMinPaise === '' ? '' : Number(gig.budgetMinPaise) / 100} onChange={(event) => setGig((current) => ({ ...current, budgetMinPaise: event.target.value === '' ? '' : String(Math.round(Number(event.target.value) * 100)) }))} /></label>
               <label className="artist-field"><span>Maximum budget (INR)</span><input name="budgetMaxPaise" type="number" min="0" value={gig.budgetMaxPaise === '' ? '' : Number(gig.budgetMaxPaise) / 100} onChange={(event) => setGig((current) => ({ ...current, budgetMaxPaise: event.target.value === '' ? '' : String(Math.round(Number(event.target.value) * 100)) }))} /></label>
             </div>
-            <label className="artist-field"><span>Description</span><textarea name="description" value={gig.description} onChange={updateField} required maxLength={3000} rows={5} /></label>
+            <label className="artist-field"><span>Description</span><textarea name="description" value={gig.description} onChange={updateField} required maxLength={3000} rows={5} placeholder="Tell artists what the event is like, what you're looking for, and any useful details." /></label>
             {error && <p className="workspace-error" role="alert">{error}</p>}
             {success && <p className="workspace-success" role="status">{success}</p>}
             <div className="gig-form-actions">
@@ -150,25 +174,26 @@ export default function HostGigWorkspace({ session, onSignOut }) {
           </form>
         </section>
         <aside>
-          <h2>Your gigs</h2>
-          {gigs.length === 0 && <p className="workspace-state">No gigs published yet.</p>}
-          <div className="gig-list">
-            {gigs.map((item) => (
-              <article key={item.id} className="gig-list-item">
-                <div>
-                  <h3>{item.title}</h3>
-                  <p>{item.city} · {item.eventDate} · {item.status}</p>
-                </div>
-                <div className="gig-actions">
-                  {item.status === 'OPEN' && <button type="button" className="secondary-button" onClick={() => editGig(item)}>Edit</button>}
-                  {item.status === 'OPEN' && <button type="button" className="secondary-button" onClick={() => close(item)}>Close</button>}
-                  <button type="button" className="text-button" onClick={() => loadApplications(item.id)}>Applicants</button>
-                </div>
-              </article>
-            ))}
-          </div>
+          <section id="my-gigs">
+            <h2>Your gigs</h2>
+            {gigs.length === 0 && <p className="workspace-state">No gigs published yet.</p>}
+            <div className="gig-list">
+              {gigs.map((item) => (
+                <article key={item.id} className="gig-list-item">
+                  <div>
+                    <h3>{item.title}</h3>
+                    <p>{item.city} · {item.eventDate} · {item.status}</p>
+                  </div>
+                  <div className="gig-actions">
+                    {item.status === 'OPEN' && <button type="button" className="secondary-button" onClick={() => editGig(item)}>Edit</button>}
+                    {item.status === 'OPEN' && <button type="button" className="secondary-button" onClick={() => close(item)}>Close</button>}
+                    <button type="button" className="text-button" onClick={() => loadApplications(item.id)}>Applicants</button>
+                  </div>
+                </article>
+              ))}
+            </div>
           {selectedGigId && (
-            <div className="applicant-list">
+            <div className="applicant-list" id="host-applicants">
               <h2>Applicants</h2>
               {applications.length === 0 && <p className="workspace-state">No applications yet.</p>}
               {applications.map((application) => (
@@ -186,8 +211,9 @@ export default function HostGigWorkspace({ session, onSignOut }) {
               ))}
             </div>
           )}
-          <HostBookings accessToken={session.accessToken} />
-          <InquiryInbox accessToken={session.accessToken} role="HOST" />
+          </section>
+          <div id="host-bookings"><HostBookings accessToken={session.accessToken} /></div>
+          <div id="host-inquiries"><InquiryInbox accessToken={session.accessToken} role="HOST" /></div>
         </aside>
       </div>
     </main>

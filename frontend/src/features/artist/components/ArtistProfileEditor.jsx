@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { generateArtistBio } from '../../../shared/api/profileApi.js'
 import { getMyArtistProfile, saveMyArtistProfile } from '../artistApi.js'
+import IndianCityDatalist from '../../../shared/components/IndianCityDatalist.jsx'
 
 const emptyProfile = {
   displayName: '',
@@ -43,6 +45,7 @@ export default function ArtistProfileEditor({ accessToken }) {
   const [dateToAdd, setDateToAdd] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [generatingBio, setGeneratingBio] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
 
@@ -84,6 +87,33 @@ export default function ArtistProfileEditor({ accessToken }) {
       ...current,
       availableDates: current.availableDates.filter((currentDate) => currentDate !== date),
     }))
+  }
+
+  function addListValue(field, value) {
+    const values = splitList(form[field])
+    if (values.some((item) => item.toLowerCase() === value.toLowerCase())) return
+    setForm((current) => ({ ...current, [field]: [...values, value].join(', ') }))
+  }
+
+  async function draftBio() {
+    setGeneratingBio(true)
+    setError('')
+    setNotice('')
+    try {
+      const result = await generateArtistBio(accessToken, {
+        displayName: form.displayName,
+        category: form.category,
+        city: form.city,
+        genres: splitList(form.genres),
+        instruments: splitList(form.instruments),
+      })
+      setForm((current) => ({ ...current, bio: result.bio }))
+      setNotice('Draft created. Review and edit it before saving your profile.')
+    } catch (requestError) {
+      setError(requestError.message)
+    } finally {
+      setGeneratingBio(false)
+    }
   }
 
   async function submit(event) {
@@ -150,27 +180,48 @@ export default function ArtistProfileEditor({ accessToken }) {
           </label>
           <label className="artist-field">
             <span>Primary category</span>
-            <input name="category" value={form.category} onChange={updateField} required maxLength={80} placeholder="Music, dance, comedy..." />
+            <input name="category" list="profile-category-suggestions" value={form.category} onChange={updateField} required maxLength={80} placeholder="Choose or enter a category" />
+            <datalist id="profile-category-suggestions"><option value="Music" /><option value="Dance" /><option value="DJ" /><option value="Comedy" /></datalist>
           </label>
           <label className="artist-field">
             <span>City</span>
-            <input name="city" value={form.city} onChange={updateField} required maxLength={100} />
+            <input name="city" list="profile-city-suggestions" value={form.city} onChange={updateField} required maxLength={100} placeholder="Start typing your city" />
+            <IndianCityDatalist id="profile-city-suggestions" />
           </label>
           <label className="artist-field">
             <span>Starting price (INR, optional)</span>
             <input name="startingPriceRupees" type="number" min="0" step="0.01" value={form.startingPriceRupees} onChange={updateField} />
           </label>
           <label className="artist-field artist-field-wide">
-            <span>Short bio</span>
+            <span className="bio-field-heading">
+              <span>Short bio</span>
+              <button
+                type="button"
+                className="secondary-button bio-draft-button"
+                onClick={draftBio}
+                disabled={generatingBio || !form.displayName.trim() || !form.category.trim() || !form.city.trim()}
+              >
+                {generatingBio ? 'Drafting...' : '✨ Draft with Gemini'}
+              </button>
+            </span>
             <textarea name="bio" value={form.bio} onChange={updateField} required maxLength={1500} rows={4} />
+            <small className="ai-privacy-note">Gemini receives your name, category, city, genres and performance roles to draft this bio. Review and edit it before saving.</small>
           </label>
           <label className="artist-field">
             <span>Genres or specialties</span>
-            <input name="genres" value={form.genres} onChange={updateField} placeholder="Jazz, acoustic pop" />
+            <input name="genres" list="profile-genre-suggestions" value={form.genres} onChange={updateField} placeholder="Choose suggestions or add your own" />
+            <datalist id="profile-genre-suggestions"><option value="Acoustic" /><option value="Classical" /><option value="Electronic" /><option value="Jazz" /><option value="Pop" /></datalist>
+            <div className="suggestion-row" aria-label="Popular genres">
+              {['Acoustic', 'Classical', 'Jazz', 'Pop'].map((value) => <button type="button" key={value} onClick={() => addListValue('genres', value)}>+ {value}</button>)}
+            </div>
           </label>
           <label className="artist-field">
             <span>Instruments or performance roles</span>
-            <input name="instruments" value={form.instruments} onChange={updateField} placeholder="Vocals, guitar" />
+            <input name="instruments" list="profile-instrument-suggestions" value={form.instruments} onChange={updateField} placeholder="Choose suggestions or add your own" />
+            <datalist id="profile-instrument-suggestions"><option value="Vocals" /><option value="Guitar" /><option value="Keyboard" /><option value="Percussion" /><option value="Violin" /></datalist>
+            <div className="suggestion-row" aria-label="Popular instruments and roles">
+              {['Vocals', 'Guitar', 'Keyboard', 'Percussion'].map((value) => <button type="button" key={value} onClick={() => addListValue('instruments', value)}>+ {value}</button>)}
+            </div>
           </label>
           <label className="artist-field artist-field-wide">
             <span>Sample links</span>
@@ -192,7 +243,11 @@ export default function ArtistProfileEditor({ accessToken }) {
           <div className="artist-form-grid">
             <label className="artist-field">
               <span>Roles or instruments sought</span>
-              <input name="rolesSeeking" value={form.rolesSeeking} onChange={updateField} placeholder="Guitar, percussion" />
+              <input name="rolesSeeking" list="profile-role-suggestions" value={form.rolesSeeking} onChange={updateField} placeholder="Choose suggestions or add your own" />
+              <datalist id="profile-role-suggestions"><option value="Vocalist" /><option value="Guitarist" /><option value="Drummer" /><option value="Keyboardist" /></datalist>
+              <div className="suggestion-row" aria-label="Popular roles sought">
+                {['Vocalist', 'Guitarist', 'Drummer', 'Keyboardist'].map((value) => <button type="button" key={value} onClick={() => addListValue('rolesSeeking', value)}>+ {value}</button>)}
+              </div>
             </label>
             <label className="artist-field">
               <span>Preferred genres or styles</span>
@@ -200,7 +255,8 @@ export default function ArtistProfileEditor({ accessToken }) {
             </label>
             <label className="artist-field">
               <span>Collaboration city</span>
-              <input name="collaborationCity" value={form.collaborationCity} onChange={updateField} maxLength={100} />
+              <input name="collaborationCity" list="profile-collaboration-city-suggestions" value={form.collaborationCity} onChange={updateField} maxLength={100} />
+              <IndianCityDatalist id="profile-collaboration-city-suggestions" />
             </label>
             <label className="artist-field">
               <span>Travel radius (km)</span>

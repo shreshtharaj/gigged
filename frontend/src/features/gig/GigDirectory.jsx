@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react'
 import Brand from '../../shared/components/Brand.jsx'
 import { applyToGig, searchGigs } from './gigApi.js'
 import { submitReport } from '../trust/trustApi.js'
+import IndianCityDatalist from '../../shared/components/IndianCityDatalist.jsx'
+import WorkspaceHeader from '../../shared/components/WorkspaceHeader.jsx'
 import './gig.css'
 
-export default function GigDirectory({ session = null, onBack, onSignIn }) {
+export default function GigDirectory({ session = null, onBack, onSignIn, onSignOut, showHeader = true }) {
   const [gigs, setGigs] = useState([])
   const [filters, setFilters] = useState({ category: '', city: '', eventDateFrom: '', eventDateTo: '' })
   const [page, setPage] = useState(0)
@@ -28,6 +30,13 @@ export default function GigDirectory({ session = null, onBack, onSignIn }) {
 
   function update(event) {
     setFilters((current) => ({ ...current, [event.target.name]: event.target.value }))
+  }
+
+  function quickSearch(values) {
+    const nextFilters = { ...filters, ...values }
+    setFilters(nextFilters)
+    setPage(0)
+    load(nextFilters, 0)
   }
 
   async function apply(gig) {
@@ -65,25 +74,24 @@ export default function GigDirectory({ session = null, onBack, onSignIn }) {
 
   return (
     <main className="gig-shell gig-public-shell">
-      <header className="workspace-topbar">
-        <Brand />
-        <div className="workspace-account">
-          {session ? (
-            <>
-              <span>{session.user.name}</span>
-              <button type="button" className="text-button" onClick={onBack}>Back</button>
-            </>
-          ) : (
-            <button type="button" className="text-button" onClick={onSignIn}>Sign in</button>
-          )}
-        </div>
-      </header>
+      {showHeader && (session
+        ? <WorkspaceHeader session={session} onSignOut={onSignOut} onBack={onBack} />
+        : <header className="workspace-topbar"><Brand /><div className="workspace-account"><button type="button" className="text-button" onClick={onSignIn}>Sign in</button></div></header>)}
       <div className="gig-public-content">
         <p className="eyebrow">OPEN GIGS</p>
         <h1>Find an event to perform.</h1>
+        <p className="workspace-intro">Real opportunities, clear details, and a direct line to the host.</p>
+        <div className="gig-quick-picks" aria-label="Popular gig searches">
+          <span>Explore:</span>
+          <button type="button" onClick={() => quickSearch({ category: 'Music' })}>Live music</button>
+          <button type="button" onClick={() => quickSearch({ category: 'Dance' })}>Dance</button>
+          <button type="button" onClick={() => quickSearch({ city: 'Bengaluru' })}>Bengaluru</button>
+          <button type="button" onClick={() => quickSearch({ city: 'Mysuru' })}>Mysuru</button>
+        </div>
         <form className="gig-filter-row" onSubmit={(event) => { event.preventDefault(); setPage(0); load(filters, 0) }}>
-          <label><span>Category</span><input name="category" value={filters.category} onChange={update} /></label>
-          <label><span>City</span><input name="city" value={filters.city} onChange={update} /></label>
+          <label><span>Category</span><input list="gig-directory-categories" name="category" value={filters.category} onChange={update} placeholder="Any category" /></label>
+          <label><span>City</span><input list="gig-directory-cities" name="city" value={filters.city} onChange={update} placeholder="Any city" /><IndianCityDatalist id="gig-directory-cities" /></label>
+          <datalist id="gig-directory-categories"><option value="Music" /><option value="Dance" /><option value="DJ" /><option value="Comedy" /></datalist>
           <label><span>From</span><input name="eventDateFrom" type="date" value={filters.eventDateFrom} onChange={update} /></label>
           <label><span>To</span><input name="eventDateTo" type="date" value={filters.eventDateTo} onChange={update} /></label>
           <button type="submit" className="primary-button">Search</button>
@@ -94,7 +102,8 @@ export default function GigDirectory({ session = null, onBack, onSignIn }) {
         <div className="gig-card-grid">
           {gigs.map((gig) => (
             <article key={gig.id} className="gig-card">
-              <p className="gig-card-meta">{gig.category} · {gig.city}</p>
+              <div className="gig-card-cover"><span>{gig.category}</span><small>{gig.city}</small></div>
+              <p className="gig-card-meta">{gig.category} <span aria-hidden="true">·</span> {gig.city}</p>
               <h2>{gig.title}</h2>
               <p className="gig-card-description">{gig.description}</p>
               <dl>

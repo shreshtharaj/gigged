@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import Brand from '../../shared/components/Brand.jsx'
+import WorkspaceHeader from '../../shared/components/WorkspaceHeader.jsx'
 import ArtistConversations from './components/ArtistConversations.jsx'
 import ArtistDirectory from './components/ArtistDirectory.jsx'
 import ArtistProfileEditor from './components/ArtistProfileEditor.jsx'
@@ -28,16 +28,12 @@ export default function ArtistWorkspace({ session, busy, onSignOut }) {
 
   return (
     <main className="artist-workspace-shell">
-      <header className="workspace-topbar">
-        <Brand />
-        <div className="workspace-account">
-          <span>{session.user.name}</span>
-          <span className="role-tag">ARTIST</span>
-          <button type="button" className="text-button" onClick={onSignOut} disabled={busy}>
-            {busy ? 'Signing out...' : 'Sign out'}
-          </button>
-        </div>
-      </header>
+      <WorkspaceHeader
+        session={session}
+        onSignOut={onSignOut}
+        busy={busy}
+        onOpenArtistProfile={() => setView('profile')}
+      />
       <nav className="workspace-tabs" role="tablist" aria-label="Artist workspace">
         {views.map(([value, label]) => (
           <button key={value} type="button" role="tab" aria-selected={view === value} className={view === value ? 'active' : ''} onClick={() => setView(value)}>
@@ -62,7 +58,7 @@ export default function ArtistWorkspace({ session, busy, onSignOut }) {
           />
         )}
         {view === 'gigs' && (
-          <GigDirectory session={session} onBack={() => setView('profile')} onSignIn={() => setView('profile')} />
+          <GigDirectory session={session} onBack={() => setView('profile')} onSignIn={() => setView('profile')} showHeader={false} />
         )}
         {view === 'bookings' && (
           <ArtistBookings accessToken={session.accessToken} />

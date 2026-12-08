@@ -206,6 +206,7 @@ public class ArtistProfileService {
         return new ArtistDtos.ProfileResponse(
                 profile.getId(),
                 profile.getDisplayName(),
+                profile.getOwner().getProfileImageUrl(),
                 profile.getCategory(),
                 profile.getCity(),
                 profile.getBio(),

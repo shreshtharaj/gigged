@@ -95,7 +95,7 @@ public class AuthService {
         return new AuthDtos.AuthResponse(
                 jwtService.issue(user),
                 "Bearer",
-                new AuthDtos.UserResponse(user.getId(), user.getName(), user.getEmail(), user.getRole(), user.getCreatedAt())
+                new AuthDtos.UserResponse(user.getId(), user.getName(), user.getEmail(), user.getRole(), user.getCreatedAt(), user.getProfileImageUrl())
         );
     }
 

@@ -23,6 +23,8 @@ The default PostgreSQL connection uses the local Docker Compose credentials. Ove
 
 The API starts at `http://localhost:8080`. If `GIGGED_JWT_SECRET` is not set, the backend generates a random signing key at startup. Tokens then become invalid when the backend restarts. To keep tokens valid across local restarts, set a Base64-encoded key of at least 32 bytes in the shell before starting the backend:
 
+Access tokens expire after one hour. If an open workspace receives an expired-token response, Gigged returns you to sign in.
+
 ```powershell
 $env:GIGGED_JWT_SECRET = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('replace-with-a-private-local-key-of-at-least-32-bytes'))
 mvn spring-boot:run
@@ -59,7 +61,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`. Vite proxies `/api` requests to the backend.
+Open `http://localhost:5173`. Vite proxies `/api` requests and public `/media` profile images to the backend.
 
 ## API routes
 
@@ -69,11 +71,14 @@ Open `http://localhost:5173`. Vite proxies `/api` requests to the backend.
 | POST | `/api/auth/login` | Public |
 | GET | `/api/auth/me` | Authenticated |
 | POST | `/api/auth/logout` | Authenticated; revokes the bearer token |
+| GET/PUT | `/api/me/profile` | Authenticated; view or update display name |
+| POST | `/api/me/profile/photo` | Authenticated; JPEG/PNG profile photo upload |
 | GET | `/api/host/area` | HOST only |
 | GET | `/api/artist/area` | ARTIST only |
 | GET | `/api/artists` | Public; approved profiles only; supports filters and pagination |
 | GET | `/api/artists/{profileId}` | Public; approved profiles only |
 | GET/PUT | `/api/artists/me/profile` | ARTIST only |
+| POST | `/api/artists/me/profile/bio-draft` | ARTIST only; drafts a bio with Gemini |
 | GET | `/api/admin/artist-profiles/pending` | ADMIN only |
 | PATCH | `/api/admin/artist-profiles/{profileId}/review` | ADMIN only |
 | POST | `/api/artist-collaborations` | ARTIST only; starts or resumes a direct thread with an opted-in artist |
@@ -121,6 +126,19 @@ mvn spring-boot:run
 Production deployments must set `GIGGED_DATABASE_URL`, `GIGGED_DATABASE_USERNAME`, `GIGGED_DATABASE_PASSWORD`, `GIGGED_JWT_SECRET`, and `GIGGED_CORS_ALLOWED_ORIGIN`. Flyway migrations are in [db/migration/](backend/src/main/resources/db/migration/).
 
 Health is available at `/actuator/health`; API documentation is available at `/api/docs/ui`.
+
+## Profile photos and AI bio drafts
+
+Profile photos are limited to JPEG or PNG files up to 5 MB. The backend validates the image, resizes it, stores a normalized JPEG under `GIGGED_MEDIA_DIRECTORY` (default: `backend/uploads` when launched from the backend folder), and serves it from `/media/`. The directory is ignored by Git. Use persistent storage for this directory in deployments; deleting it removes uploaded photos.
+
+Gemini bio drafting is optional and disabled until a server-side key is configured. Set `GEMINI_API_KEY` in the same shell or hosting environment as the backend; the key is never sent to or stored in the browser. The default model is `gemini-3.5-flash-lite`; override it with `GEMINI_MODEL`. Configure a usage quota for the key in Google AI Studio/Google Cloud. Drafting sends only the artist name, category, city, genres and performance roles to Google. Artists can edit the returned draft before saving it.
+
+```powershell
+$env:GEMINI_API_KEY = 'your-private-server-key'
+$env:GEMINI_MODEL = 'gemini-3.5-flash-lite'
+cd backend
+mvn spring-boot:run
+```
 
 ## Code organization
 

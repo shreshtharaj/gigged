@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import Brand from '../../../shared/components/Brand.jsx'
 
-const emptyForm = { name: '', email: '', password: '', confirmPassword: '' }
+const emptyForm = { name: '', email: '', password: '' }
 
-export default function AuthForm({ busy, notice: externalNotice, initialMode = 'register', onAuthenticate }) {
+export default function AuthForm({ busy, notice: externalNotice, initialMode = 'register', initialRole = 'ARTIST', onAuthenticate }) {
   const [mode, setMode] = useState(initialMode)
-  const [role, setRole] = useState('ARTIST')
+  const [role, setRole] = useState(initialRole)
+  const [showPassword, setShowPassword] = useState(false)
   const [form, setForm] = useState(emptyForm)
   const [fieldErrors, setFieldErrors] = useState({})
   const [notice, setNotice] = useState('')
@@ -34,11 +35,6 @@ export default function AuthForm({ busy, notice: externalNotice, initialMode = '
       event.currentTarget.reportValidity()
       return
     }
-    if (isRegister && form.password !== form.confirmPassword) {
-      setFieldErrors({ confirmPassword: 'Passwords do not match.' })
-      return
-    }
-
     const result = await onAuthenticate({ ...form, mode, role })
     if (!result.ok) {
       setFieldErrors(result.fieldErrors)
@@ -92,16 +88,12 @@ export default function AuthForm({ busy, notice: externalNotice, initialMode = '
           </label>
           <label className="field">
             <span>Password</span>
-            <input name="password" type="password" autoComplete={isRegister ? 'new-password' : 'current-password'} value={form.password} onChange={updateField} required minLength={8} maxLength={72} placeholder={isRegister ? 'At least 8 characters' : 'Enter your password'} aria-invalid={Boolean(fieldErrors.password)} />
+            <span className="password-entry">
+              <input name="password" type={showPassword ? 'text' : 'password'} autoComplete={isRegister ? 'new-password' : 'current-password'} value={form.password} onChange={updateField} required minLength={8} maxLength={72} placeholder={isRegister ? 'At least 8 characters' : 'Enter your password'} aria-invalid={Boolean(fieldErrors.password)} />
+              <button type="button" className="password-toggle" onClick={() => setShowPassword((visible) => !visible)}>{showPassword ? 'Hide' : 'Show'}</button>
+            </span>
             {fieldErrors.password && <small className="field-error">{fieldErrors.password}</small>}
           </label>
-          {isRegister && (
-            <label className="field">
-              <span>Confirm password</span>
-              <input name="confirmPassword" type="password" autoComplete="new-password" value={form.confirmPassword} onChange={updateField} required minLength={8} maxLength={72} placeholder="Enter it once more" aria-invalid={Boolean(fieldErrors.confirmPassword)} />
-              {fieldErrors.confirmPassword && <small className="field-error">{fieldErrors.confirmPassword}</small>}
-            </label>
-          )}
           {visibleNotice && <p className="form-notice" role="alert">{visibleNotice}</p>}
           <button className="submit-button" type="submit" disabled={busy}>
             <span>{busy ? 'One moment...' : isRegister ? 'Create my account' : 'Sign in'}</span>

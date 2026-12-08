@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import LandingPage from './LandingPage.jsx'
 import ArtistDirectoryPage from '../artist/ArtistDirectoryPage.jsx'
 import ArtistWorkspace from '../artist/ArtistWorkspace.jsx'
 import GigDirectory from '../gig/GigDirectory.jsx'
@@ -11,10 +12,21 @@ import useAuth from './useAuth.js'
 import './auth.css'
 
 export default function AuthPage() {
-  const { session, busy, notice, authenticate, signOut } = useAuth()
+  const { session, busy, notice, sessionExpired, authenticate, signOut } = useAuth()
   const [showDirectory, setShowDirectory] = useState(false)
   const [showGigs, setShowGigs] = useState(false)
+  const [showLanding, setShowLanding] = useState(true)
   const [authMode, setAuthMode] = useState('register')
+  const [authRole, setAuthRole] = useState('ARTIST')
+  const [directoryFilters, setDirectoryFilters] = useState({})
+
+  useEffect(() => {
+    if (!sessionExpired) return
+    setAuthMode('login')
+    setShowDirectory(false)
+    setShowGigs(false)
+    setShowLanding(false)
+  }, [sessionExpired])
 
   if (session?.user.role === 'ADMIN') {
     return <AdminWorkspace session={session} onSignOut={signOut} />
@@ -24,8 +36,9 @@ export default function AuthPage() {
     return (
       <GigDirectory
         session={session}
-        onBack={() => setShowGigs(false)}
-        onSignIn={() => { setAuthMode('login'); setShowGigs(false) }}
+        onSignOut={signOut}
+        onBack={() => { setShowGigs(false); setShowLanding(true) }}
+        onSignIn={() => { setAuthMode('login'); setShowGigs(false); setShowLanding(false) }}
       />
     )
   }
@@ -42,8 +55,10 @@ export default function AuthPage() {
     return (
       <ArtistDirectoryPage
         session={session}
-        onBack={() => setShowDirectory(false)}
-        onSignIn={() => { setAuthMode('login'); setShowDirectory(false) }}
+        onSignOut={signOut}
+        initialFilters={directoryFilters}
+        onBack={() => { setShowDirectory(false); setShowLanding(true) }}
+        onSignIn={() => { setAuthMode('login'); setShowDirectory(false); setShowLanding(false) }}
       />
     )
   }
@@ -52,19 +67,28 @@ export default function AuthPage() {
     return <AccountReady user={session.user} busy={busy} onSignOut={signOut} onBrowseArtists={() => setShowDirectory(true)} />
   }
 
+  if (showLanding) {
+    return (
+      <LandingPage
+        onBrowseArtists={(filters = {}) => { setDirectoryFilters(filters); setShowDirectory(true); setShowLanding(false) }}
+        onBrowseGigs={() => { setShowGigs(true); setShowLanding(false) }}
+        onSignIn={() => { setAuthMode('login'); setShowLanding(false) }}
+        onGetStarted={(role) => { setAuthMode('register'); setAuthRole(role); setShowLanding(false) }}
+      />
+    )
+  }
+
   return (
     <main className="auth-shell">
       <StoryPanel />
       <section className="form-panel" aria-labelledby="form-title">
-        <div className="auth-browse-action">
-          <button type="button" className="text-button" onClick={() => setShowDirectory(true)}>Browse artists</button>
-          <button type="button" className="text-button" onClick={() => setShowGigs(true)}>Browse gigs</button>
-        </div>
+        <button type="button" className="auth-back-button" onClick={() => setShowLanding(true)}>← Back to Gigged</button>
         <AuthForm
-          key={authMode}
+          key={`${authMode}-${authRole}`}
           busy={busy}
           notice={notice}
           initialMode={authMode}
+          initialRole={authRole}
           onAuthenticate={authenticate}
         />
       </section>

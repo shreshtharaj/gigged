@@ -1,6 +1,7 @@
 package com.gigged.artist.api;
 
 import com.gigged.artist.service.ArtistProfileService;
+import com.gigged.artist.service.GeminiBioService;
 import com.gigged.common.api.PageResponse;
 import com.gigged.common.error.ApiException;
 import com.gigged.identity.model.UserAccount;
@@ -23,9 +24,11 @@ import java.util.UUID;
 @RequestMapping("/api")
 public class ArtistProfileController {
     private final ArtistProfileService profileService;
+    private final GeminiBioService bioService;
 
-    public ArtistProfileController(ArtistProfileService profileService) {
+    public ArtistProfileController(ArtistProfileService profileService, GeminiBioService bioService) {
         this.profileService = profileService;
+        this.bioService = bioService;
     }
 
     @GetMapping("/artists")
@@ -77,6 +80,14 @@ public class ArtistProfileController {
             @Valid @RequestBody ArtistDtos.ProfileRequest request
     ) {
         return profileService.saveMyProfile(user, request);
+    }
+
+    @org.springframework.web.bind.annotation.PostMapping("/artists/me/profile/bio-draft")
+    @PreAuthorize("hasRole('ARTIST')")
+    public ArtistDtos.BioGenerationResponse generateBio(
+            @Valid @RequestBody ArtistDtos.BioGenerationRequest request
+    ) {
+        return bioService.generateBio(request);
     }
 
     private void validatePage(int page, int size) {

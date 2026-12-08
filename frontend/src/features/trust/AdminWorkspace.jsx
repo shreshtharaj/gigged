@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import Brand from '../../shared/components/Brand.jsx'
+import WorkspaceHeader from '../../shared/components/WorkspaceHeader.jsx'
 import { getReports, resolveReport } from './trustApi.js'
 import './trust.css'
 
@@ -30,14 +30,7 @@ export default function AdminWorkspace({ session, onSignOut }) {
 
   return (
     <main className="trust-admin-shell">
-      <header className="workspace-topbar">
-        <Brand />
-        <div className="workspace-account">
-          <span>{session.user.name}</span>
-          <span className="role-tag">ADMIN</span>
-          <button type="button" className="text-button" onClick={onSignOut}>Sign out</button>
-        </div>
-      </header>
+      <WorkspaceHeader session={session} onSignOut={onSignOut} />
       <div className="trust-admin-content">
         <p className="eyebrow">PLATFORM MODERATION</p>
         <h1>Content reports</h1>

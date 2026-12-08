@@ -26,7 +26,7 @@ public final class AuthDtos {
     ) {
     }
 
-    public record UserResponse(UUID id, String name, String email, Role role, Instant createdAt) {
+    public record UserResponse(UUID id, String name, String email, Role role, Instant createdAt, String profileImageUrl) {
     }
 
     public record AuthResponse(String accessToken, String tokenType, UserResponse user) {

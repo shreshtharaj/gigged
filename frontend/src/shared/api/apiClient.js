@@ -10,7 +10,8 @@ export class ApiError extends Error {
 
 export async function apiRequest(path, options = {}) {
   const headers = new Headers(options.headers)
-  if (options.body && !headers.has('Content-Type')) {
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData
+  if (options.body && !isFormData && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
 
@@ -28,6 +29,9 @@ export async function apiRequest(path, options = {}) {
   }
 
   if (!response.ok) {
+    if (response.status === 401 && headers.has('Authorization') && typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('gigged:session-expired'))
+    }
     throw new ApiError(
       body?.message || `The server returned an error (${response.status}). Please try again.`,
       body?.fieldErrors || {},

@@ -37,6 +37,7 @@ public final class ArtistDtos {
     public record ProfileResponse(
             UUID id,
             String displayName,
+            String profileImageUrl,
             String category,
             String city,
             String bio,
@@ -54,6 +55,18 @@ public final class ArtistDtos {
             Instant createdAt,
             Instant updatedAt
     ) {
+    }
+
+    public record BioGenerationRequest(
+            @NotBlank @Size(max = 100) String displayName,
+            @NotBlank @Size(max = 80) String category,
+            @NotBlank @Size(max = 100) String city,
+            @Size(max = 20) List<@Size(max = 80) String> genres,
+            @Size(max = 20) List<@Size(max = 80) String> instruments
+    ) {
+    }
+
+    public record BioGenerationResponse(String bio) {
     }
 
         public record SearchFilters(
