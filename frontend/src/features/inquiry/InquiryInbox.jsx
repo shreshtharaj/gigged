@@ -4,7 +4,7 @@ import { getMyGigs } from '../gig/gigApi.js'
 import { getInquiries, getInquiryMessages, sendInquiryMessage, startInquiry } from './inquiryApi.js'
 import './inquiry.css'
 
-export default function InquiryInbox({ accessToken, role }) {
+export default function InquiryInbox({ accessToken, role, currentUserId }) {
   const [conversations, setConversations] = useState([])
   const [selectedId, setSelectedId] = useState(null)
   const [messages, setMessages] = useState([])
@@ -42,6 +42,27 @@ export default function InquiryInbox({ accessToken, role }) {
       .catch((requestError) => setError(requestError.message))
   }, [accessToken, selectedId])
 
+  useEffect(() => {
+    if (!selectedId) return undefined
+    let active = true
+    const intervalId = window.setInterval(() => {
+      Promise.all([
+        getInquiries(accessToken),
+        getInquiryMessages(accessToken, selectedId),
+      ])
+        .then(([conversationPage, messagePage]) => {
+          if (!active) return
+          setConversations(conversationPage.content)
+          setMessages(messagePage.content)
+        })
+        .catch((requestError) => { if (active) setError(requestError.message) })
+    }, 15000)
+    return () => {
+      active = false
+      window.clearInterval(intervalId)
+    }
+  }, [accessToken, selectedId])
+
   async function submitStart(event) {
     event.preventDefault()
     setError('')
@@ -66,7 +87,7 @@ export default function InquiryInbox({ accessToken, role }) {
     setError('')
     try {
       const message = await sendInquiryMessage(accessToken, selectedId, draft.trim())
-      setMessages((current) => [...current, message])
+      setMessages((current) => current.some((item) => item.id === message.id) ? current : [...current, message])
       setDraft('')
     } catch (requestError) {
       setError(requestError.message)
@@ -122,9 +143,16 @@ export default function InquiryInbox({ accessToken, role }) {
                 {selected.gigTitle && <span>{selected.gigTitle}</span>}
               </header>
               <div className="inquiry-history">
-                {messages.map((message) => (
-                  <article key={message.id}><p>{message.body}</p><time>{new Date(message.sentAt).toLocaleString()}</time></article>
-                ))}
+                {messages.map((message) => {
+                  const sent = message.senderId === currentUserId
+                  return (
+                    <article key={message.id} className={sent ? 'sent' : 'received'}>
+                      <span className="inquiry-message-sender">{sent ? 'You' : message.senderName}</span>
+                      <p>{message.body}</p>
+                      <time dateTime={message.sentAt}>{new Date(message.sentAt).toLocaleString()}</time>
+                    </article>
+                  )
+                })}
               </div>
               <form onSubmit={submitMessage}>
                 <textarea value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={2000} placeholder="Write a reply..." />

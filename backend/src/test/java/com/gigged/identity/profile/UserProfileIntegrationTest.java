@@ -1,5 +1,6 @@
 package com.gigged.identity.profile;
 
+import com.gigged.testsupport.IsolatedPostgresIntegrationTest;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
@@ -31,7 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties = "gigged.media.directory=target/test-profile-media")
 @AutoConfigureMockMvc
-class UserProfileIntegrationTest {
+class UserProfileIntegrationTest extends IsolatedPostgresIntegrationTest {
     private static final Path MEDIA_DIRECTORY = Path.of("target", "test-profile-media");
 
     @Autowired

@@ -1,6 +1,6 @@
 # Gigged
 
-Gigged MVP in progress: Spring Boot API and React client backed by PostgreSQL and Flyway migrations. PostgreSQL is the default and primary database. Current features include accounts, artist profiles and discovery, collaboration and inquiry messaging, gigs, bookings, reviews, and moderation.
+Gigged MVP in progress: Spring Boot API and React client backed by PostgreSQL and Flyway migrations. PostgreSQL is the default and primary database. Current features include accounts, artist profiles and discovery, collaboration and inquiry messaging, detailed gig listings and applications, bookings, reviews, and moderation.
 
 ## Prerequisites
 
@@ -95,6 +95,7 @@ Open `http://localhost:5173`. Vite proxies `/api` requests and public `/media` p
 | GET/POST | `/api/host/gigs` | HOST only |
 | PUT/POST | `/api/host/gigs/{gigId}` or `/api/host/gigs/{gigId}/close` | HOST owner only |
 | GET | `/api/host/gigs/{gigId}/applications` | HOST owner only |
+| GET | `/api/artist/applications` | ARTIST application owner only |
 | PATCH | `/api/host/gigs/{gigId}/applications/{applicationId}?decision=ACCEPTED|DECLINED` | HOST owner only |
 | POST | `/api/gigs/{gigId}/applications` | ARTIST only |
 | DELETE | `/api/gigs/{gigId}/applications/{applicationId}` | ARTIST application owner only |
@@ -129,7 +130,32 @@ mvn spring-boot:run
 
 Production deployments must set the database connection, `GIGGED_JWT_SECRET`, and `GIGGED_CORS_ALLOWED_ORIGIN`. Flyway migrations are in [db/migration/](backend/src/main/resources/db/migration/).
 
+The root Docker image activates the `production` profile. It requires `GIGGED_DATABASE_URL`, `GIGGED_DATABASE_USERNAME`, `GIGGED_DATABASE_PASSWORD`, and `GIGGED_CORS_ALLOWED_ORIGIN`; it also requires a persistent Base64-encoded `GIGGED_JWT_SECRET` of at least 32 bytes. The app fails to start if required database settings or the JWT secret are missing. Local Maven runs continue to use the default `postgresql` profile.
+
 Health is available at `/actuator/health`; API documentation is available at `/api/docs/ui`.
+
+## Encrypted backups
+
+The production image includes an opt-in daily backup task. When enabled, it dumps PostgreSQL and snapshots the profile-media directory into an encrypted Restic repository stored through rclone. The default schedule is 02:00 UTC; retention keeps the latest snapshot, seven daily snapshots, four weekly snapshots, and three monthly snapshots. Backup errors are logged and cause the scheduled task to fail. The task runs in the application process so it can access the mounted `/data/uploads` volume; keep the service to one replica until distributed backup locking is added.
+
+To use Google Drive:
+
+1. Install rclone on a trusted local machine and create a Google Drive remote named `drive` with your own Google OAuth client. The rclone shared client ID is being retired; do not rely on it. Run `rclone config show` and store its complete output as the Railway secret `GIGGED_BACKUP_RCLONE_CONFIG`. The configuration contains OAuth tokens—never commit or share it.
+2. Set these Railway variables:
+
+   ```text
+   GIGGED_BACKUP_ENABLED=false
+   GIGGED_BACKUP_RCLONE_CONFIG=<private rclone configuration>
+   RESTIC_REPOSITORY=rclone:drive:GiggedBackups/gigged-production
+   RESTIC_PASSWORD=<a unique, high-entropy password of at least 32 characters>
+   GIGGED_BACKUP_CRON=0 0 2 * * *
+   ```
+
+   Keep the Restic password in a separate secure location. Without it, the encrypted backups cannot be recovered. The Google account's free storage is shared with Gmail and Photos; when its available quota is exhausted, new backups will fail rather than incur an overage charge.
+3. Use the Railway service shell once to initialize the repository by running `/app/ops/backup.sh init`. Then set `GIGGED_BACKUP_ENABLED=true`. The first scheduled run occurs at the next configured time. The media directory must exist; the app initializes it at startup.
+4. Verify the first snapshot in Railway logs and perform a restore test before relying on backups. To restore a snapshot into a new directory, run `/app/ops/restore.sh <snapshot-id|latest> /tmp/gigged-restore`. The script refuses to overwrite an existing target. Inspect the restored `gigged.dump` and `data/uploads` tree, restore the dump only into a non-production PostgreSQL database first, and verify profile photos before any production recovery.
+
+Backups are not active until the Railway variables are configured and the repository is initialized. A successful scheduled upload is not a substitute for a restore drill.
 
 ## Profile photos and AI bio drafts
 
@@ -201,6 +227,8 @@ Use PascalCase for React component files, camelCase for hooks and JavaScript uti
 cd backend
 mvn test
 ```
+
+Backend integration tests start a disposable PostgreSQL 16 Testcontainer and require Docker. They do not use or modify the local Compose database.
 
 ```powershell
 cd frontend

@@ -176,6 +176,14 @@ public class GigService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public List<GigDtos.GigApplicationResponse> myApplications(UserAccount artist) {
+        requireRole(artist, Role.ARTIST);
+        return applicationRepository.findByArtistProfileOwnerIdOrderByCreatedAtDesc(artist.getId()).stream()
+                .map(GigService::toApplicationResponse)
+                .toList();
+    }
+
     @Transactional
     public GigDtos.GigApplicationResponse decideApplication(
             UUID gigId,
@@ -215,6 +223,15 @@ public class GigService {
                 && request.budgetMinPaise() > request.budgetMaxPaise()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_BUDGET_RANGE", "Minimum budget cannot exceed maximum budget.");
         }
+        if (request.responseDeadline() != null
+                && (request.responseDeadline().isBefore(LocalDate.now())
+                || request.responseDeadline().isAfter(request.eventDate()))) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "INVALID_RESPONSE_DEADLINE",
+                    "Response deadline must be today or later and cannot be after the event date."
+            );
+        }
         gig.updateDetails(
                 request.title().trim(),
                 request.eventType().trim(),
@@ -222,6 +239,11 @@ public class GigService {
                 request.eventDate(),
                 request.city().trim(),
                 request.description().trim(),
+                request.performanceDurationMinutes(),
+                normalizeOptional(request.venueDetails()),
+                normalizeOptional(request.equipmentNotes()),
+                normalizeOptional(request.paymentTerms()),
+                request.responseDeadline(),
                 request.budgetMinPaise(),
                 request.budgetMaxPaise()
         );
@@ -311,6 +333,11 @@ public class GigService {
                 gig.getEventDate(),
                 gig.getCity(),
                 gig.getDescription(),
+                gig.getPerformanceDurationMinutes(),
+                gig.getVenueDetails(),
+                gig.getEquipmentNotes(),
+                gig.getPaymentTerms(),
+                gig.getResponseDeadline(),
                 gig.getBudgetMinPaise(),
                 gig.getBudgetMaxPaise(),
                 gig.getStatus(),

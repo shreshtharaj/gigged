@@ -10,8 +10,10 @@
 .inquiry-thread { display: flex; min-width: 0; flex-direction: column; }
 .inquiry-thread header { display: flex; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid var(--line); }
 .inquiry-thread header span { color: var(--muted); font-size: 11px; }
-.inquiry-history { display: grid; flex: 1; align-content: start; gap: 8px; overflow: auto; padding: 14px; }
-.inquiry-history article { max-width: 80%; padding: 8px 10px; border: 1px solid var(--line); background: #f7f6f0; }
+.inquiry-history { display: flex; min-height: 0; flex: 1; flex-direction: column; align-items: flex-start; gap: 8px; overflow: auto; padding: 14px; }
+.inquiry-history article { display: flex; width: fit-content; max-width: 80%; flex-direction: column; align-self: flex-start; padding: 9px 12px; border: 1px solid #e5e6df; border-radius: 14px 14px 14px 4px; background: #fff; box-shadow: 0 2px 6px rgb(34 45 34 / 5%); }
+.inquiry-history article.sent { align-self: flex-end; border-color: #b9d8c1; border-radius: 14px 14px 4px 14px; background: #e5f2e8; }
+.inquiry-message-sender { margin-bottom: 4px; color: #647266; font-size: 9px; font-weight: 700; }
 .inquiry-history p { margin: 0; font-size: 12px; }
 .inquiry-history time { display: block; margin-top: 5px; color: var(--muted); font-size: 9px; }
 .inquiry-thread form { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--line); }

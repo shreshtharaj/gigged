@@ -21,6 +21,15 @@ class ProfileImageStorageServiceTest {
     Path tempDirectory;
 
     @Test
+    void initializesUploadDirectoryWhenServiceStarts() {
+        Path uploadDirectory = tempDirectory.resolve("uploads");
+
+        new ProfileImageStorageService(uploadDirectory.toString());
+
+        assertTrue(Files.isDirectory(uploadDirectory));
+    }
+
+    @Test
     void storesValidPngAsNormalizedJpeg() throws Exception {
         UUID userId = UUID.randomUUID();
         ByteArrayOutputStream imageBytes = new ByteArrayOutputStream();

@@ -40,12 +40,18 @@ function splitList(value) {
   return value.split(',').map((item) => item.trim()).filter(Boolean)
 }
 
-export default function ArtistProfileEditor({ accessToken }) {
+export default function ArtistProfileEditor({
+  accessToken,
+  pendingApplicationGigId = null,
+  onProfileLoaded = () => {},
+  onProfileSaved = () => {},
+}) {
   const [form, setForm] = useState(emptyProfile)
   const [dateToAdd, setDateToAdd] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [generatingBio, setGeneratingBio] = useState(false)
+  const [profileExists, setProfileExists] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
 
@@ -55,9 +61,16 @@ export default function ArtistProfileEditor({ accessToken }) {
       .then((profile) => {
         if (!active) return
         setForm(fromProfile(profile))
+        setProfileExists(true)
+        onProfileLoaded(true)
       })
       .catch((requestError) => {
-        if (!active || requestError.status === 404) return
+        if (!active) return
+        if (requestError.status === 404) {
+          setProfileExists(false)
+          onProfileLoaded(false)
+          return
+        }
         setError(requestError.message)
       })
       .finally(() => {
@@ -149,7 +162,9 @@ export default function ArtistProfileEditor({ accessToken }) {
     try {
       const saved = await saveMyArtistProfile(accessToken, payload)
       setForm(fromProfile(saved))
+      setProfileExists(true)
       setNotice('Profile saved and published.')
+      onProfileSaved(saved)
     } catch (requestError) {
       setError(requestError.message)
     } finally {
@@ -168,6 +183,9 @@ export default function ArtistProfileEditor({ accessToken }) {
         </div>
       </div>
       <p className="workspace-intro">Build a clear profile hosts and potential collaborators can find.</p>
+      {pendingApplicationGigId && !profileExists && (
+        <p className="workspace-success" role="status">Complete and save your artist profile to continue to the gig application you selected.</p>
+      )}
 
       {error && <p className="workspace-error" role="alert">{error}</p>}
       {notice && <p className="workspace-success" role="status">{notice}</p>}

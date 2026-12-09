@@ -32,6 +32,11 @@ public class ProfileImageStorageService {
 
     public ProfileImageStorageService(@Value("${gigged.media.directory:uploads}") String uploadDirectory) {
         this.uploadDirectory = Path.of(uploadDirectory).toAbsolutePath().normalize();
+        try {
+            Files.createDirectories(this.uploadDirectory);
+        } catch (IOException exception) {
+            throw new IllegalStateException("The profile media directory could not be initialized.", exception);
+        }
     }
 
     public String store(UUID userId, MultipartFile upload) {

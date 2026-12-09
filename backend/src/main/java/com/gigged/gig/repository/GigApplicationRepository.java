@@ -10,5 +10,6 @@ import java.util.UUID;
 
 public interface GigApplicationRepository extends JpaRepository<GigApplication, UUID> {
     List<GigApplication> findByGigIdOrderByCreatedAtAsc(UUID gigId);
+    List<GigApplication> findByArtistProfileOwnerIdOrderByCreatedAtDesc(UUID ownerId);
     Optional<GigApplication> findByGigIdAndArtistProfileOwnerIdAndStatus(UUID gigId, UUID ownerId, GigApplicationStatus status);
 }

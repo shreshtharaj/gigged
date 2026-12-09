@@ -1,5 +1,6 @@
 package com.gigged.artist;
 
+import com.gigged.testsupport.IsolatedPostgresIntegrationTest;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gigged.artist.model.ArtistProfile;
@@ -28,7 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties = "gigged.demo-data.enabled=true")
 @AutoConfigureMockMvc
-class ArtistProfileIntegrationTest {
+class ArtistProfileIntegrationTest extends IsolatedPostgresIntegrationTest {
     @Autowired
     private MockMvc mockMvc;
 

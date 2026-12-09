@@ -49,6 +49,21 @@ public class Gig {
     private String description;
 
     @Column
+    private Integer performanceDurationMinutes;
+
+    @Column(length = 300)
+    private String venueDetails;
+
+    @Column(length = 1500)
+    private String equipmentNotes;
+
+    @Column(length = 1500)
+    private String paymentTerms;
+
+    @Column
+    private LocalDate responseDeadline;
+
+    @Column
     private Long budgetMinPaise;
 
     @Column
@@ -81,6 +96,11 @@ public class Gig {
             LocalDate eventDate,
             String city,
             String description,
+            Integer performanceDurationMinutes,
+            String venueDetails,
+            String equipmentNotes,
+            String paymentTerms,
+            LocalDate responseDeadline,
             Long budgetMinPaise,
             Long budgetMaxPaise
     ) {
@@ -90,6 +110,11 @@ public class Gig {
         this.eventDate = eventDate;
         this.city = city;
         this.description = description;
+        this.performanceDurationMinutes = performanceDurationMinutes;
+        this.venueDetails = venueDetails;
+        this.equipmentNotes = equipmentNotes;
+        this.paymentTerms = paymentTerms;
+        this.responseDeadline = responseDeadline;
         this.budgetMinPaise = budgetMinPaise;
         this.budgetMaxPaise = budgetMaxPaise;
     }
@@ -114,6 +139,11 @@ public class Gig {
     public LocalDate getEventDate() { return eventDate; }
     public String getCity() { return city; }
     public String getDescription() { return description; }
+    public Integer getPerformanceDurationMinutes() { return performanceDurationMinutes; }
+    public String getVenueDetails() { return venueDetails; }
+    public String getEquipmentNotes() { return equipmentNotes; }
+    public String getPaymentTerms() { return paymentTerms; }
+    public LocalDate getResponseDeadline() { return responseDeadline; }
     public Long getBudgetMinPaise() { return budgetMinPaise; }
     public Long getBudgetMaxPaise() { return budgetMaxPaise; }
     public GigStatus getStatus() { return status; }

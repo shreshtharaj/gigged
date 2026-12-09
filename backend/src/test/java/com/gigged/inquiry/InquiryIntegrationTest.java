@@ -1,5 +1,6 @@
 package com.gigged.inquiry;
 
+import com.gigged.testsupport.IsolatedPostgresIntegrationTest;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -20,7 +21,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
-class InquiryIntegrationTest {
+class InquiryIntegrationTest extends IsolatedPostgresIntegrationTest {
     @Autowired
     private MockMvc mockMvc;
 

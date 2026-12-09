@@ -4,6 +4,8 @@ import com.gigged.gig.model.GigApplicationStatus;
 import com.gigged.gig.model.GigStatus;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
@@ -22,6 +24,11 @@ public final class GigDtos {
             @NotNull LocalDate eventDate,
             @NotBlank @Size(max = 100) String city,
             @NotBlank @Size(max = 3000) String description,
+            @Positive @Max(1440) Integer performanceDurationMinutes,
+            @Size(max = 300) String venueDetails,
+            @Size(max = 1500) String equipmentNotes,
+            @Size(max = 1500) String paymentTerms,
+            LocalDate responseDeadline,
             @PositiveOrZero Long budgetMinPaise,
             @PositiveOrZero Long budgetMaxPaise
     ) {
@@ -36,6 +43,11 @@ public final class GigDtos {
             LocalDate eventDate,
             String city,
             String description,
+            Integer performanceDurationMinutes,
+            String venueDetails,
+            String equipmentNotes,
+            String paymentTerms,
+            LocalDate responseDeadline,
             Long budgetMinPaise,
             Long budgetMaxPaise,
             GigStatus status,

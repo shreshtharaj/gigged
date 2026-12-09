@@ -13,6 +13,11 @@ const emptyGig = {
   eventDate: '',
   city: '',
   description: '',
+  performanceDurationMinutes: '',
+  venueDetails: '',
+  equipmentNotes: '',
+  paymentTerms: '',
+  responseDeadline: '',
   budgetMinPaise: '',
   budgetMaxPaise: '',
 }
@@ -67,6 +72,11 @@ export default function HostGigWorkspace({ session, onSignOut }) {
       eventDate: item.eventDate,
       city: item.city,
       description: item.description,
+      performanceDurationMinutes: item.performanceDurationMinutes ?? '',
+      venueDetails: item.venueDetails ?? '',
+      equipmentNotes: item.equipmentNotes ?? '',
+      paymentTerms: item.paymentTerms ?? '',
+      responseDeadline: item.responseDeadline ?? '',
       budgetMinPaise: item.budgetMinPaise ?? '',
       budgetMaxPaise: item.budgetMaxPaise ?? '',
     })
@@ -88,6 +98,11 @@ export default function HostGigWorkspace({ session, onSignOut }) {
     setSuccess('')
     const payload = {
       ...gig,
+      performanceDurationMinutes: gig.performanceDurationMinutes === '' ? null : Number(gig.performanceDurationMinutes),
+      venueDetails: gig.venueDetails.trim() || null,
+      equipmentNotes: gig.equipmentNotes.trim() || null,
+      paymentTerms: gig.paymentTerms.trim() || null,
+      responseDeadline: gig.responseDeadline || null,
       budgetMinPaise: gig.budgetMinPaise === '' ? null : Number(gig.budgetMinPaise),
       budgetMaxPaise: gig.budgetMaxPaise === '' ? null : Number(gig.budgetMaxPaise),
     }
@@ -163,8 +178,21 @@ export default function HostGigWorkspace({ session, onSignOut }) {
               <label className="artist-field"><span>City</span><input list="gig-city-suggestions" name="city" value={gig.city} onChange={updateField} required maxLength={100} placeholder="Start typing a city" /><IndianCityDatalist id="gig-city-suggestions" /></label>
               <label className="artist-field"><span>Minimum budget (INR)</span><input name="budgetMinPaise" type="number" min="0" value={gig.budgetMinPaise === '' ? '' : Number(gig.budgetMinPaise) / 100} onChange={(event) => setGig((current) => ({ ...current, budgetMinPaise: event.target.value === '' ? '' : String(Math.round(Number(event.target.value) * 100)) }))} /></label>
               <label className="artist-field"><span>Maximum budget (INR)</span><input name="budgetMaxPaise" type="number" min="0" value={gig.budgetMaxPaise === '' ? '' : Number(gig.budgetMaxPaise) / 100} onChange={(event) => setGig((current) => ({ ...current, budgetMaxPaise: event.target.value === '' ? '' : String(Math.round(Number(event.target.value) * 100)) }))} /></label>
+              <label className="artist-field"><span>Performance duration (minutes, optional)</span><input name="performanceDurationMinutes" type="number" min="1" max="1440" step="1" value={gig.performanceDurationMinutes} onChange={updateField} /></label>
+              <label className="artist-field"><span>Venue or event format (optional)</span><input name="venueDetails" value={gig.venueDetails} onChange={updateField} maxLength={300} placeholder="Indoor hall, outdoor stage, online..." /></label>
+              <label className="artist-field"><span>Host response deadline (optional)</span><input name="responseDeadline" type="date" min={new Date().toISOString().slice(0, 10)} max={gig.eventDate || undefined} value={gig.responseDeadline} onChange={updateField} /></label>
             </div>
             <label className="artist-field"><span>Description</span><textarea name="description" value={gig.description} onChange={updateField} required maxLength={3000} rows={5} placeholder="Tell artists what the event is like, what you're looking for, and any useful details." /></label>
+            <div className="artist-form-grid">
+              <label className="artist-field">
+                <span>Equipment and technical requirements (optional)</span>
+                <textarea name="equipmentNotes" value={gig.equipmentNotes} onChange={updateField} maxLength={1500} rows={3} placeholder="What is provided, and what should the artist bring?" />
+              </label>
+              <label className="artist-field">
+                <span>Payment terms (optional)</span>
+                <textarea name="paymentTerms" value={gig.paymentTerms} onChange={updateField} maxLength={1500} rows={3} placeholder="Deposit, payment timing, or other agreed terms." />
+              </label>
+            </div>
             {error && <p className="workspace-error" role="alert">{error}</p>}
             {success && <p className="workspace-success" role="status">{success}</p>}
             <div className="gig-form-actions">
@@ -213,7 +241,7 @@ export default function HostGigWorkspace({ session, onSignOut }) {
           )}
           </section>
           <div id="host-bookings"><HostBookings accessToken={session.accessToken} /></div>
-          <div id="host-inquiries"><InquiryInbox accessToken={session.accessToken} role="HOST" /></div>
+          <div id="host-inquiries"><InquiryInbox accessToken={session.accessToken} role="HOST" currentUserId={session.user.id} /></div>
         </aside>
       </div>
     </main>

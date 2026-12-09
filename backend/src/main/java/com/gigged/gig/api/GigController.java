@@ -119,6 +119,14 @@ public class GigController {
         gigService.withdraw(gigId, applicationId, user);
     }
 
+    @GetMapping("/artist/applications")
+    @PreAuthorize("hasRole('ARTIST')")
+    public List<GigDtos.GigApplicationResponse> myApplications(
+            @AuthenticationPrincipal UserAccount user
+    ) {
+        return gigService.myApplications(user);
+    }
+
     @GetMapping("/host/gigs/{gigId}/applications")
     @PreAuthorize("hasRole('HOST')")
     public List<GigDtos.GigApplicationResponse> applicants(

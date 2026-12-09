@@ -7,6 +7,8 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
@@ -21,11 +23,14 @@ public class JwtService {
     private final SecretKey signingKey;
     private final Duration expiration;
 
-    public JwtService(GiggedProperties properties) {
+    public JwtService(GiggedProperties properties, Environment environment) {
         String configuredSecret = properties.jwt().secret();
         Duration expiration = properties.jwt().expiration();
         byte[] keyBytes;
         if (configuredSecret == null || configuredSecret.isBlank()) {
+            if (environment.acceptsProfiles(Profiles.of("production"))) {
+                throw new IllegalStateException("GIGGED_JWT_SECRET must be configured in production.");
+            }
             keyBytes = new byte[32];
             new SecureRandom().nextBytes(keyBytes);
         } else {

@@ -50,6 +50,27 @@ export default function ArtistConversations({ accessToken, currentUserId, initia
     return () => { active = false }
   }, [accessToken, selectedId])
 
+  useEffect(() => {
+    if (!selectedId) return undefined
+    let active = true
+    const intervalId = window.setInterval(() => {
+      Promise.all([
+        getArtistConversations(accessToken),
+        getConversationMessages(accessToken, selectedId),
+      ])
+        .then(([conversationPage, messagePage]) => {
+          if (!active) return
+          setConversations(conversationPage.content)
+          setMessages(messagePage.content)
+        })
+        .catch((requestError) => { if (active) setError(requestError.message) })
+    }, 15000)
+    return () => {
+      active = false
+      window.clearInterval(intervalId)
+    }
+  }, [accessToken, selectedId])
+
   async function submit(event) {
     event.preventDefault()
     const body = draft.trim()
@@ -58,7 +79,7 @@ export default function ArtistConversations({ accessToken, currentUserId, initia
     setError('')
     try {
       const message = await sendConversationMessage(accessToken, selectedId, body)
-      setMessages((current) => [...current, message])
+      setMessages((current) => current.some((item) => item.id === message.id) ? current : [...current, message])
       setDraft('')
       setConversations((current) => current
         .map((conversation) => conversation.id === selectedId
@@ -116,13 +137,17 @@ export default function ArtistConversations({ accessToken, currentUserId, initia
                 </div>
               </header>
               {error && <p className="workspace-error thread-error" role="alert">{error}</p>}
-              <div className="message-history" aria-live="polite">
-                {loadingMessages ? <p className="workspace-state">Loading messages...</p> : messages.map((message) => (
-                  <article key={message.id} className={`message-bubble ${message.senderId === currentUserId ? 'sent' : 'received'}`}>
-                    <p>{message.body}</p>
-                    <time dateTime={message.sentAt}>{new Date(message.sentAt).toLocaleString()}</time>
-                  </article>
-                ))}
+              <div className="message-history">
+                {loadingMessages ? <p className="workspace-state">Loading messages...</p> : messages.map((message) => {
+                  const sent = message.senderId === currentUserId
+                  return (
+                    <article key={message.id} className={`message-bubble ${sent ? 'sent' : 'received'}`}>
+                      <span className="message-sender">{sent ? 'You' : message.senderName}</span>
+                      <p>{message.body}</p>
+                      <time dateTime={message.sentAt}>{new Date(message.sentAt).toLocaleString()}</time>
+                    </article>
+                  )
+                })}
               </div>
               <form className="message-composer" onSubmit={submit}>
                 <label className="visually-hidden" htmlFor="artist-message-draft">Write a message</label>

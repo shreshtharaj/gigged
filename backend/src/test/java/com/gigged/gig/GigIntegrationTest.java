@@ -1,5 +1,6 @@
 package com.gigged.gig;
 
+import com.gigged.testsupport.IsolatedPostgresIntegrationTest;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -22,7 +23,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
-class GigIntegrationTest {
+class GigIntegrationTest extends IsolatedPostgresIntegrationTest {
     @Autowired
     private MockMvc mockMvc;
 
@@ -33,20 +34,36 @@ class GigIntegrationTest {
     void hostCanPublishGigAndArtistCanApplyOnce() throws Exception {
         String hostToken = register("HOST");
         String artistToken = register("ARTIST");
+        String otherArtistToken = register("ARTIST");
         createArtistProfile(artistToken);
 
+        String city = "GigCity-" + UUID.randomUUID();
         MvcResult gigResult = mockMvc.perform(post("/api/host/gigs")
                         .header("Authorization", "Bearer " + hostToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(gigJson("Test Wedding", "Bengaluru")))
+                        .content(gigJson("Test Wedding", city)))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.performanceDurationMinutes", is(75)))
+                .andExpect(jsonPath("$.venueDetails", is("Outdoor courtyard")))
+                .andExpect(jsonPath("$.equipmentNotes", is("Host provides PA")))
+                .andExpect(jsonPath("$.paymentTerms", is("50% after confirmation")))
+                .andExpect(jsonPath("$.responseDeadline", is(LocalDate.now().plusDays(14).toString())))
                 .andReturn();
         JsonNode gig = objectMapper.readTree(gigResult.getResponse().getContentAsString());
         String gigId = gig.get("id").asText();
 
-        mockMvc.perform(get("/api/gigs").param("city", "Bengaluru").param("size", "20"))
+        mockMvc.perform(get("/api/gigs")
+                        .param("city", city)
+                        .param("budgetMinPaise", "750000")
+                        .param("size", "20"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content[0].title").exists());
+                .andExpect(jsonPath("$.content[0].id", is(gigId)));
+        mockMvc.perform(get("/api/gigs")
+                        .param("city", city)
+                        .param("budgetMinPaise", "900000")
+                        .param("size", "20"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isEmpty());
 
         MvcResult applicationResult = mockMvc.perform(post("/api/gigs/{gigId}/applications", gigId)
                         .header("Authorization", "Bearer " + artistToken)
@@ -56,6 +73,18 @@ class GigIntegrationTest {
                 .andExpect(jsonPath("$.status", is("PENDING")))
                 .andReturn();
         JsonNode application = objectMapper.readTree(applicationResult.getResponse().getContentAsString());
+
+        mockMvc.perform(get("/api/artist/applications")
+                        .header("Authorization", "Bearer " + artistToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].gig.id", is(gigId)))
+                .andExpect(jsonPath("$[0].quotedPricePaise", is(500000)))
+                .andExpect(jsonPath("$[0].note", is("Available for the date.")));
+
+        mockMvc.perform(get("/api/artist/applications")
+                        .header("Authorization", "Bearer " + otherArtistToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
 
         mockMvc.perform(post("/api/gigs/{gigId}/applications", gigId)
                         .header("Authorization", "Bearer " + artistToken)
@@ -67,6 +96,11 @@ class GigIntegrationTest {
         mockMvc.perform(delete("/api/gigs/{gigId}/applications/{applicationId}", gigId, application.get("id").asText())
                         .header("Authorization", "Bearer " + artistToken))
                 .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/artist/applications")
+                        .header("Authorization", "Bearer " + artistToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].status", is("WITHDRAWN")));
 
         mockMvc.perform(get("/api/host/gigs/{gigId}/applications", gigId)
                         .header("Authorization", "Bearer " + hostToken))
@@ -103,6 +137,18 @@ class GigIntegrationTest {
                 .andExpect(status().isOk());
     }
 
+    @Test
+    void hostCannotSetResponseDeadlineAfterEventDate() throws Exception {
+        String hostToken = register("HOST");
+
+        mockMvc.perform(post("/api/host/gigs")
+                        .header("Authorization", "Bearer " + hostToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(gigJson("Deadline Gig", "Deadline City", LocalDate.now().plusDays(31))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code", is("INVALID_RESPONSE_DEADLINE")));
+    }
+
     private String register(String role) throws Exception {
         String email = "%s-%s@example.com".formatted(role.toLowerCase(), UUID.randomUUID());
         MvcResult result = mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/auth/register")
@@ -135,6 +181,10 @@ class GigIntegrationTest {
     }
 
     private String gigJson(String title, String city) {
+        return gigJson(title, city, LocalDate.now().plusDays(14));
+    }
+
+    private String gigJson(String title, String city, LocalDate responseDeadline) {
         return """
                 {
                   "title":"%s",
@@ -143,9 +193,14 @@ class GigIntegrationTest {
                   "eventDate":"%s",
                   "city":"%s",
                   "description":"A live performance for a private celebration.",
+                  "performanceDurationMinutes":75,
+                  "venueDetails":"Outdoor courtyard",
+                  "equipmentNotes":"Host provides PA",
+                  "paymentTerms":"50%% after confirmation",
+                  "responseDeadline":"%s",
                   "budgetMinPaise":400000,
                   "budgetMaxPaise":800000
                 }
-                """.formatted(title, LocalDate.now().plusDays(30), city);
+                """.formatted(title, LocalDate.now().plusDays(30), city, responseDeadline);
     }
 }

@@ -51,6 +51,17 @@ export function applyToGig(accessToken, gigId, application) {
   })
 }
 
+export function getArtistApplications(accessToken) {
+  return apiRequest('/api/artist/applications', { headers: authorization(accessToken) })
+}
+
+export function withdrawGigApplication(accessToken, gigId, applicationId) {
+  return apiRequest(`/api/gigs/${gigId}/applications/${applicationId}`, {
+    method: 'DELETE',
+    headers: authorization(accessToken),
+  })
+}
+
 export function getGigApplications(accessToken, gigId) {
   return apiRequest(`/api/host/gigs/${gigId}/applications`, {
     headers: authorization(accessToken),

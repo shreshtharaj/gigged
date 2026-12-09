@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getMyArtistProfile, searchArtists, startArtistConversation } from '../artistApi.js'
-import { submitReport } from '../../trust/trustApi.js'
+import { getArtistReviews, submitReport } from '../../trust/trustApi.js'
 import IndianCityDatalist from '../../../shared/components/IndianCityDatalist.jsx'
 
 const emptyFilters = {
@@ -34,7 +34,7 @@ function priceToPaise(value) {
   return Number.isFinite(parsed) && parsed >= 0 ? String(Math.round(parsed * 100)) : ''
 }
 
-function ArtistCard({ profile, canMessage, onMessage, onReport }) {
+function ArtistCard({ profile, canMessage, onMessage, onReport, onViewProfile }) {
   const photoIndex = profile.id.charCodeAt(0) % artistPhotos.length
 
   return (
@@ -61,6 +61,17 @@ function ArtistCard({ profile, canMessage, onMessage, onReport }) {
         {profile.genres.length > 0 && <span>{profile.genres.join(' · ')}</span>}
         {profile.startingPricePaise != null && <span>From ₹{(profile.startingPricePaise / 100).toLocaleString('en-IN')}</span>}
       </div>
+      {profile.sampleLinks.length > 0 && (
+        <div className="artist-portfolio-links" aria-label={`${profile.displayName} portfolio links`}>
+          <strong>Portfolio</strong>
+          {profile.sampleLinks.slice(0, 3).map((link, index) => (
+            <a key={`${link}-${index}`} href={link} target="_blank" rel="noopener noreferrer">
+              Sample {index + 1}<span className="visually-hidden"> (opens in a new tab)</span>
+            </a>
+          ))}
+          {profile.sampleLinks.length > 3 && <span>+{profile.sampleLinks.length - 3} more</span>}
+        </div>
+      )}
       {profile.openToCollaboration && (
         <div className="collaboration-summary">
           {profile.rolesSeeking.length > 0 && <p><b>Looking for</b> {profile.rolesSeeking.join(', ')}</p>}
@@ -72,10 +83,72 @@ function ArtistCard({ profile, canMessage, onMessage, onReport }) {
       )}
       <div className="artist-card-footer">
         <span>{profile.openToCollaboration ? 'Open to collaboration' : 'Available for bookings'}</span>
+        <button type="button" className="text-button" onClick={() => onViewProfile(profile)}>Profile &amp; reviews</button>
         {canMessage && <button type="button" className="secondary-button" onClick={() => onMessage(profile)}>Message</button>}
         {onReport && <button type="button" className="text-button report-button" onClick={() => onReport(profile)}>Report</button>}
       </div>
     </article>
+  )
+}
+
+function ArtistProfileDetailsDialog({ profile, onClose }) {
+  const [summary, setSummary] = useState(null)
+  const [loadingReviews, setLoadingReviews] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    getArtistReviews(profile.id)
+      .then((result) => { if (active) setSummary(result) })
+      .catch((requestError) => { if (active) setError(requestError.message) })
+      .finally(() => { if (active) setLoadingReviews(false) })
+    return () => { active = false }
+  }, [profile.id])
+
+  return (
+    <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+      <section className="collaboration-dialog artist-profile-details-dialog" role="dialog" aria-modal="true" aria-labelledby="artist-details-title">
+        <div className="workspace-heading-row">
+          <div>
+            <p className="eyebrow">ARTIST PROFILE</p>
+            <h2 id="artist-details-title">{profile.displayName}</h2>
+          </div>
+          <button type="button" className="icon-close" aria-label="Close profile" onClick={onClose}>×</button>
+        </div>
+        <p className="artist-details-meta">{profile.category} · {profile.city}{profile.startingPricePaise != null ? ` · From ₹${(profile.startingPricePaise / 100).toLocaleString('en-IN')}` : ''}</p>
+        <p className="artist-details-bio">{profile.bio}</p>
+        {profile.sampleLinks.length > 0 && (
+          <section className="artist-details-portfolio" aria-labelledby="artist-portfolio-heading">
+            <h3 id="artist-portfolio-heading">Work samples</h3>
+            {profile.sampleLinks.map((link, index) => (
+              <a key={`${link}-${index}`} href={link} target="_blank" rel="noopener noreferrer">
+                Open sample {index + 1}<span className="visually-hidden"> (opens in a new tab)</span>
+              </a>
+            ))}
+          </section>
+        )}
+        <section className="artist-details-reviews" aria-labelledby="artist-reviews-heading">
+          <h3 id="artist-reviews-heading">Booking reviews</h3>
+          {loadingReviews ? <p className="workspace-state">Loading reviews...</p> : error ? (
+            <p className="workspace-error" role="alert">{error}</p>
+          ) : summary.reviewCount === 0 ? (
+            <p className="workspace-state">No public reviews yet.</p>
+          ) : (
+            <>
+              <p className="artist-review-summary"><strong>{summary.averageRating.toFixed(1)} / 5</strong> · {summary.reviewCount} {summary.reviewCount === 1 ? 'review' : 'reviews'}</p>
+              <div className="artist-review-list">
+                {summary.reviews.map((review) => (
+                  <article key={review.id}>
+                    <div><strong>{review.rating} / 5</strong><time dateTime={review.createdAt}>{new Date(review.createdAt).toLocaleDateString()}</time></div>
+                    {review.comment && <p>{review.comment}</p>}
+                  </article>
+                ))}
+              </div>
+            </>
+          )}
+        </section>
+      </section>
+    </div>
   )
 }
 
@@ -173,6 +246,7 @@ export default function ArtistDirectory({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [selectedProfile, setSelectedProfile] = useState(null)
+  const [profileDetails, setProfileDetails] = useState(null)
 
   useEffect(() => {
     let active = true
@@ -311,6 +385,7 @@ export default function ArtistDirectory({
                 canMessage={canMessage && collaboratorsOnly && profile.id !== ownProfileId}
                 onMessage={setSelectedProfile}
                 onReport={session ? reportProfile : null}
+                onViewProfile={setProfileDetails}
               />
             ))}
           </div>
@@ -332,6 +407,9 @@ export default function ArtistDirectory({
           onClose={() => setSelectedProfile(null)}
           onCreated={createdConversation}
         />
+      )}
+      {profileDetails && (
+        <ArtistProfileDetailsDialog profile={profileDetails} onClose={() => setProfileDetails(null)} />
       )}
       {!session && collaboratorsOnly && profiles.length > 0 && (
         <p className="directory-signin-note"><button type="button" className="inline-link" onClick={onSignIn}>Sign in as an artist</button> to message collaborators.</p>
