@@ -32,6 +32,14 @@ public class InquiryController {
         return inquiryService.start(user, request);
     }
 
+    @PostMapping("/applications/{applicationId}")
+    public InquiryDtos.ConversationResponse startForApplication(
+            @AuthenticationPrincipal UserAccount user,
+            @PathVariable UUID applicationId
+    ) {
+        return inquiryService.startForApplication(user, applicationId);
+    }
+
     @GetMapping
     public PageResponse<InquiryDtos.ConversationResponse> conversations(
             @AuthenticationPrincipal UserAccount user,

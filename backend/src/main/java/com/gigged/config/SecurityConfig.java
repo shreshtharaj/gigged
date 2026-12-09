@@ -45,13 +45,17 @@ public class SecurityConfig {
                                 .headers(headers -> headers.frameOptions(frameOptions -> frameOptions.sameOrigin()))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(errors -> errors
-                        .authenticationEntryPoint((request, response, exception) -> writeError(
-                                response,
-                                objectMapper,
-                                HttpServletResponse.SC_UNAUTHORIZED,
-                                "UNAUTHORIZED",
-                                "Authentication required."
-                        ))
+                        .authenticationEntryPoint((request, response, exception) -> {
+                            boolean loginRequest = HttpMethod.POST.matches(request.getMethod())
+                                    && "/api/auth/login".equals(request.getServletPath());
+                            writeError(
+                                    response,
+                                    objectMapper,
+                                    HttpServletResponse.SC_UNAUTHORIZED,
+                                    loginRequest ? "INVALID_CREDENTIALS" : "UNAUTHORIZED",
+                                    loginRequest ? "Email or password is incorrect." : "Authentication required."
+                            );
+                        })
                         .accessDeniedHandler((request, response, exception) -> writeError(
                                 response,
                                 objectMapper,

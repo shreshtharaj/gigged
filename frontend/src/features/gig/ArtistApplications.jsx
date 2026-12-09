@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { getArtistApplications, withdrawGigApplication } from './gigApi.js'
+import { startApplicationConversation } from '../inquiry/inquiryApi.js'
 
-export default function ArtistApplications({ accessToken }) {
+export default function ArtistApplications({ accessToken, onOpenMessage = () => {} }) {
   const [applications, setApplications] = useState([])
   const [loading, setLoading] = useState(true)
   const [withdrawingId, setWithdrawingId] = useState(null)
+  const [messagingId, setMessagingId] = useState(null)
   const [confirmId, setConfirmId] = useState(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -33,6 +35,19 @@ export default function ArtistApplications({ accessToken }) {
       setError(requestError.message)
     } finally {
       setWithdrawingId(null)
+    }
+  }
+
+  async function messageHost(application) {
+    setMessagingId(application.id)
+    setError('')
+    try {
+      const conversation = await startApplicationConversation(accessToken, application.id)
+      onOpenMessage(conversation.id)
+    } catch (requestError) {
+      setError(requestError.message)
+    } finally {
+      setMessagingId(null)
     }
   }
 
@@ -69,6 +84,14 @@ export default function ArtistApplications({ accessToken }) {
               </dl>
               {application.note && <p className="artist-application-note">{application.note}</p>}
               <p className="artist-application-date">Applied {new Date(application.createdAt).toLocaleDateString()}</p>
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={messagingId === application.id}
+                onClick={() => messageHost(application)}
+              >
+                {messagingId === application.id ? 'Opening message...' : 'Message host'}
+              </button>
               {application.status === 'PENDING' && (
                 confirmId === application.id ? (
                   <div className="application-confirmation" role="group" aria-label={`Confirm withdrawal for ${application.gig.title}`}>

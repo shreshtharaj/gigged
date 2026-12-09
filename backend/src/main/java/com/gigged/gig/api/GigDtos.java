@@ -67,6 +67,7 @@ public final class GigDtos {
             GigResponse gig,
             UUID artistProfileId,
             String artistDisplayName,
+            String artistProfileImageUrl,
             Long quotedPricePaise,
             String note,
             GigApplicationStatus status,

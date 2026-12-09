@@ -1,7 +1,4 @@
 .booking-section { padding-top: 4px; }
-.booking-request-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; align-items: end; gap: 10px; margin-bottom: 24px; padding: 16px; border: 1px solid var(--line); background: var(--white); }
-.booking-request-form label { display: grid; gap: 6px; color: #45473f; font-size: 11px; font-weight: 600; }
-.booking-request-form input,
 .availability-controls input { min-height: 40px; padding: 8px 10px; border: 1px solid #d9d9cf; border-radius: 3px; background: var(--white); }
 .booking-list { display: grid; gap: 10px; }
 .booking-card { padding: 13px; border: 1px solid var(--line); background: var(--white); }
@@ -16,11 +13,9 @@
 .review-controls { display: grid; grid-template-columns: minmax(180px, 1fr) 110px minmax(180px, 1fr) auto; align-items: center; gap: 8px; margin: 10px 0 18px; }
 .review-controls select, .review-controls input { min-height: 40px; padding: 8px 10px; border: 1px solid #d9d9cf; background: var(--white); }
 @media (max-width: 900px) {
-  .booking-request-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .booking-layout { grid-template-columns: minmax(0, 1fr); }
   .booking-layout aside { padding: 20px 0 0; border-top: 1px solid var(--line); border-left: 0; }
 }
 @media (max-width: 620px) {
-  .booking-request-form { grid-template-columns: minmax(0, 1fr); }
   .availability-controls { grid-template-columns: minmax(0, 1fr); }
 }

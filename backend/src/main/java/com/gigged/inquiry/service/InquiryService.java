@@ -5,7 +5,9 @@ import com.gigged.artist.repository.ArtistProfileRepository;
 import com.gigged.common.api.PageResponse;
 import com.gigged.common.error.ApiException;
 import com.gigged.gig.model.Gig;
+import com.gigged.gig.model.GigApplication;
 import com.gigged.gig.repository.GigRepository;
+import com.gigged.gig.repository.GigApplicationRepository;
 import com.gigged.identity.model.Role;
 import com.gigged.identity.model.UserAccount;
 import com.gigged.inquiry.api.InquiryDtos;
@@ -28,17 +30,20 @@ public class InquiryService {
     private final InquiryMessageRepository messageRepository;
     private final ArtistProfileRepository profileRepository;
     private final GigRepository gigRepository;
+    private final GigApplicationRepository applicationRepository;
 
     public InquiryService(
             InquiryConversationRepository conversationRepository,
             InquiryMessageRepository messageRepository,
             ArtistProfileRepository profileRepository,
-            GigRepository gigRepository
+            GigRepository gigRepository,
+            GigApplicationRepository applicationRepository
     ) {
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
         this.profileRepository = profileRepository;
         this.gigRepository = gigRepository;
+        this.applicationRepository = applicationRepository;
     }
 
     @Transactional
@@ -74,6 +79,23 @@ public class InquiryService {
 
         saveMessage(conversation, host, request.firstMessage());
         return toConversationResponse(conversation, host.getId());
+    }
+
+    @Transactional
+    public InquiryDtos.ConversationResponse startForApplication(UserAccount user, UUID applicationId) {
+        if (user.getRole() != Role.HOST && user.getRole() != Role.ARTIST) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "ROLE_REQUIRED", "Only hosts and artists can use messaging.");
+        }
+        GigApplication application = applicationRepository.findWithLockById(applicationId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "APPLICATION_NOT_FOUND", "Application was not found."));
+        UserAccount host = application.getGig().getHost();
+        UserAccount artist = application.getArtistProfile().getOwner();
+        if (!host.getId().equals(user.getId()) && !artist.getId().equals(user.getId())) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "APPLICATION_NOT_FOUND", "Application was not found.");
+        }
+        InquiryConversation conversation = conversationRepository.findByApplicationId(applicationId)
+                .orElseGet(() -> conversationRepository.save(new InquiryConversation(application)));
+        return toConversationResponse(conversation, user.getId());
     }
 
     @Transactional(readOnly = true)
@@ -151,8 +173,11 @@ public class InquiryService {
                 conversation.getId(),
                 conversation.getHost().getId(),
                 conversation.getHost().getName(),
+                conversation.getHost().getProfileImageUrl(),
                 profile.getId(),
                 profile.getDisplayName(),
+                profile.getOwner().getProfileImageUrl(),
+                conversation.getApplication() == null ? null : conversation.getApplication().getId(),
                 gig == null ? null : gig.getId(),
                 gig == null ? null : gig.getTitle(),
                 conversation.getCreatedAt(),

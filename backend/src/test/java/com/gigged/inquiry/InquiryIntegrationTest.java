@@ -12,6 +12,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.util.UUID;
+import java.time.LocalDate;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -90,6 +91,59 @@ class InquiryIntegrationTest extends IsolatedPostgresIntegrationTest {
                         .content("{\"body\":\"Cannot join.\"}"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("CONVERSATION_NOT_FOUND"));
+    }
+
+    @Test
+    void hostAndApplicantOpenTheSameApplicationConversation() throws Exception {
+        String hostToken = register("HOST");
+        String artistToken = register("ARTIST");
+        String profileId = createProfile(artistToken);
+        String gigId = createGig(hostToken);
+
+        MvcResult applicationResult = mockMvc.perform(post("/api/gigs/{gigId}/applications", gigId)
+                        .header("Authorization", "Bearer " + artistToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quotedPricePaise\":450000,\"note\":\"Interested.\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String applicationId = objectMapper.readTree(applicationResult.getResponse().getContentAsString()).get("id").asText();
+
+        MvcResult hostConversation = mockMvc.perform(post("/api/inquiries/applications/{applicationId}", applicationId)
+                        .header("Authorization", "Bearer " + hostToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.applicationId").value(applicationId))
+                .andExpect(jsonPath("$.artistProfileId").value(profileId))
+                .andReturn();
+        String conversationId = objectMapper.readTree(hostConversation.getResponse().getContentAsString()).get("id").asText();
+
+        mockMvc.perform(post("/api/inquiries/applications/{applicationId}", applicationId)
+                        .header("Authorization", "Bearer " + artistToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(conversationId));
+
+        mockMvc.perform(get("/api/inquiries")
+                        .header("Authorization", "Bearer " + artistToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1));
+    }
+
+    private String createGig(String hostToken) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/host/gigs")
+                        .header("Authorization", "Bearer " + hostToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "title":"Application conversation gig",
+                                  "eventType":"Wedding",
+                                  "category":"Music",
+                                  "eventDate":"%s",
+                                  "city":"Bengaluru",
+                                  "description":"A private celebration."
+                                }
+                                """.formatted(LocalDate.now().plusDays(30))))
+                .andExpect(status().isOk())
+                .andReturn();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asText();
     }
 
     private String register(String role) throws Exception {

@@ -58,6 +58,18 @@ class AuthFlowIntegrationTest extends IsolatedPostgresIntegrationTest {
     }
 
     @Test
+    void loginReturnsInvalidCredentialsErrorForUnknownAccount() throws Exception {
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"missing-%s@example.com","password":"wrong-password"}
+                                """.formatted(System.nanoTime())))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code", is("INVALID_CREDENTIALS")))
+                .andExpect(jsonPath("$.message", is("Email or password is incorrect.")));
+    }
+
+    @Test
     void duplicateEmailIsRejectedCaseInsensitively() throws Exception {
         String email = "dupe-%s@example.com".formatted(System.nanoTime());
         String body = """

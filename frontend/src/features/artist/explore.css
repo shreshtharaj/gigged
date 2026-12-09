@@ -1,0 +1,18 @@
+.explore-workspace { max-width: 1080px; margin: 0 auto; color: #e9eefb; }
+.explore-workspace > .workspace-heading-row h1 { margin: 7px 0 0; color: #f3f5ff; font-family: var(--serif); font-size: clamp(32px, 3.5vw, 44px); font-weight: 400; }
+.explore-workspace .workspace-intro { max-width: 700px; margin: 9px 0 20px; color: #aab8d2; font-size: 12px; line-height: 1.6; }
+.explore-artist-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 14px; }
+.explore-artist-card { display: flex; min-width: 0; flex-direction: column; padding: 17px; border: 1px solid rgb(153 177 218 / 16%); border-radius: 16px; background: linear-gradient(145deg, rgb(20 30 54 / 98%), rgb(12 20 38 / 98%)); box-shadow: 0 12px 30px rgb(3 8 20 / 17%); }
+.explore-artist-topline { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.explore-artist-avatar { display: grid; width: 48px; height: 48px; place-items: center; overflow: hidden; border: 1px solid rgb(105 219 221 / 42%); border-radius: 50%; color: #d7f8f2; font-size: 17px; font-weight: 750; background: linear-gradient(135deg, #294a6b, #5d5fc0); }
+.explore-artist-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.explore-artist-category { padding: 6px 9px; border: 1px solid rgb(94 199 183 / 20%); border-radius: 999px; color: #9de3d5; font-size: 9px; font-weight: 750; background: rgb(47 171 152 / 9%); }
+.explore-artist-card h2 { margin: 14px 0 4px; color: #eff3ff; font-size: 15px; }
+.explore-artist-location { margin: 0; color: #9aa9c3; font-size: 10px; }
+.explore-artist-bio { display: -webkit-box; min-height: 58px; overflow: hidden; margin: 12px 0; color: #c3cee0; font-size: 11px; line-height: 1.6; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.explore-artist-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.explore-artist-tags span { padding: 5px 8px; border-radius: 999px; color: #aab8d2; font-size: 9px; background: rgb(153 177 218 / 9%); }
+.explore-artist-card > .secondary-button { align-self: flex-start; margin-top: auto; }
+.explore-empty { padding: 26px; border: 1px dashed rgb(153 177 218 / 23%); border-radius: 16px; color: #aab8d2; text-align: center; background: rgb(16 25 46 / 60%); }
+.explore-empty strong { color: #e7eefb; font-size: 13px; }
+.explore-empty p { margin: 8px 0 0; font-size: 11px; line-height: 1.6; }

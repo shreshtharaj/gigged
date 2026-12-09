@@ -1,13 +1,10 @@
 import { useEffect, useState } from 'react'
-import { searchArtists } from '../artist/artistApi.js'
-import { getHostBookings, hostBookingStatus, requestBooking } from './bookingApi.js'
+import { getHostBookings, hostBookingStatus } from './bookingApi.js'
 import { submitBookingReview } from '../trust/trustApi.js'
 import './booking.css'
 
-export default function HostBookings({ accessToken }) {
+export default function HostBookings({ accessToken, refreshKey = 0 }) {
   const [bookings, setBookings] = useState([])
-  const [artists, setArtists] = useState([])
-  const [request, setRequest] = useState({ artistProfileId: '', eventDate: '', location: '', proposedPricePaise: '' })
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [review, setReview] = useState({ bookingId: '', rating: '5', comment: '' })
@@ -18,33 +15,7 @@ export default function HostBookings({ accessToken }) {
 
   useEffect(() => {
     load().catch((requestError) => setError(requestError.message))
-    searchArtists({}, 0, 50)
-      .then((result) => setArtists(result.content))
-      .catch((requestError) => setError(requestError.message))
-  }, [])
-
-  function update(event) {
-    setRequest((current) => ({ ...current, [event.target.name]: event.target.value }))
-  }
-
-  async function submit(event) {
-    event.preventDefault()
-    setError('')
-    setSuccess('')
-    try {
-      await requestBooking(accessToken, {
-        artistProfileId: request.artistProfileId,
-        eventDate: request.eventDate,
-        location: request.location,
-        proposedPricePaise: request.proposedPricePaise === '' ? null : Math.round(Number(request.proposedPricePaise) * 100),
-      })
-      setRequest({ artistProfileId: '', eventDate: '', location: '', proposedPricePaise: '' })
-      setSuccess('Booking request sent.')
-      await load()
-    } catch (requestError) {
-      setError(requestError.message)
-    }
-  }
+  }, [accessToken, refreshKey])
 
   async function action(booking, status) {
     setError('')
@@ -72,19 +43,7 @@ export default function HostBookings({ accessToken }) {
   return (
     <section className="booking-section">
       <h2>Bookings</h2>
-      <form className="booking-request-form" onSubmit={submit}>
-        <label>
-          <span>Choose an artist</span>
-          <select name="artistProfileId" value={request.artistProfileId} onChange={update} required>
-            <option value="">Select an artist</option>
-            {artists.map((artist) => <option key={artist.id} value={artist.id}>{artist.displayName} · {artist.city}</option>)}
-          </select>
-        </label>
-        <label><span>Event date</span><input name="eventDate" type="date" value={request.eventDate} onChange={update} required /></label>
-        <label><span>Location</span><input name="location" value={request.location} onChange={update} required maxLength={200} /></label>
-        <label><span>Proposed price (INR)</span><input name="proposedPricePaise" type="number" min="0" value={request.proposedPricePaise} onChange={update} /></label>
-        <button type="submit" className="primary-button">Request booking</button>
-      </form>
+      <p className="booking-automation-note">Accepting an application creates a booking with its artist and gig date automatically. The artist still needs to confirm the booking.</p>
       {error && <p className="workspace-error" role="alert">{error}</p>}
       {success && <p className="workspace-success" role="status">{success}</p>}
       {bookings.some((booking) => booking.status === 'COMPLETED') && (
@@ -118,7 +77,7 @@ export default function HostBookings({ accessToken }) {
             </div>
           </article>
         ))}
-        {bookings.length === 0 && <p className="workspace-state">No booking requests yet.</p>}
+        {bookings.length === 0 && <p className="workspace-state">No bookings yet. Accept an application to create one.</p>}
       </div>
     </section>
   )

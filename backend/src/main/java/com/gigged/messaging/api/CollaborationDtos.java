@@ -32,6 +32,7 @@ public final class CollaborationDtos {
             UUID participantProfileId,
             String participantDisplayName,
             String participantCity,
+            String participantProfileImageUrl,
             CollaborationPurpose purpose,
             String roleSought,
             String preferredStyle,

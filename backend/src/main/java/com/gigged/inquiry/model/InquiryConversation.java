@@ -1,6 +1,7 @@
 package com.gigged.inquiry.model;
 
 import com.gigged.artist.model.ArtistProfile;
+import com.gigged.gig.model.GigApplication;
 import com.gigged.gig.model.Gig;
 import com.gigged.identity.model.UserAccount;
 import jakarta.persistence.Column;
@@ -13,6 +14,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.OneToOne;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -36,6 +38,10 @@ public class InquiryConversation {
     @JoinColumn(name = "gig_id")
     private Gig gig;
 
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "application_id", unique = true)
+    private GigApplication application;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -49,6 +55,13 @@ public class InquiryConversation {
         this.host = host;
         this.artistProfile = artistProfile;
         this.gig = gig;
+    }
+
+    public InquiryConversation(GigApplication application) {
+        this.host = application.getGig().getHost();
+        this.artistProfile = application.getArtistProfile();
+        this.gig = application.getGig();
+        this.application = application;
     }
 
     @PrePersist
@@ -70,6 +83,7 @@ public class InquiryConversation {
     public UserAccount getHost() { return host; }
     public ArtistProfile getArtistProfile() { return artistProfile; }
     public Gig getGig() { return gig; }
+    public GigApplication getApplication() { return application; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

@@ -16,6 +16,13 @@ export function startInquiry(accessToken, artistProfileId, gigId, firstMessage) 
   })
 }
 
+export function startApplicationConversation(accessToken, applicationId) {
+  return apiRequest(`/api/inquiries/applications/${applicationId}`, {
+    method: 'POST',
+    headers: authorization(accessToken),
+  })
+}
+
 export function getInquiries(accessToken, page = 0) {
   return apiRequest(`/api/inquiries?page=${page}&size=30`, {
     headers: authorization(accessToken),

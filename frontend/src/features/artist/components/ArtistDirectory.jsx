@@ -91,7 +91,7 @@ function ArtistCard({ profile, canMessage, onMessage, onReport, onViewProfile })
   )
 }
 
-function ArtistProfileDetailsDialog({ profile, onClose }) {
+export function ArtistProfileDetailsDialog({ profile, onClose }) {
   const [summary, setSummary] = useState(null)
   const [loadingReviews, setLoadingReviews] = useState(true)
   const [error, setError] = useState('')
@@ -115,7 +115,14 @@ function ArtistProfileDetailsDialog({ profile, onClose }) {
           </div>
           <button type="button" className="icon-close" aria-label="Close profile" onClick={onClose}>×</button>
         </div>
-        <p className="artist-details-meta">{profile.category} · {profile.city}{profile.startingPricePaise != null ? ` · From ₹${(profile.startingPricePaise / 100).toLocaleString('en-IN')}` : ''}</p>
+        <div className="artist-details-identity">
+          <span className="artist-avatar" aria-hidden="true">
+            {profile.profileImageUrl
+              ? <img src={profile.profileImageUrl} alt="" />
+              : profile.displayName.slice(0, 1).toUpperCase()}
+          </span>
+          <p className="artist-details-meta">{profile.category} · {profile.city}{profile.startingPricePaise != null ? ` · From ₹${(profile.startingPricePaise / 100).toLocaleString('en-IN')}` : ''}</p>
+        </div>
         <p className="artist-details-bio">{profile.bio}</p>
         {profile.sampleLinks.length > 0 && (
           <section className="artist-details-portfolio" aria-labelledby="artist-portfolio-heading">

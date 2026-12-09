@@ -192,9 +192,11 @@ public class GigService {
             GigApplicationStatus decision
     ) {
         requireRole(host, Role.HOST);
-        Gig gig = findGig(gigId);
+        Gig gig = gigRepository.findWithLockById(gigId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "GIG_NOT_FOUND", "Gig was not found."));
         requireOwner(gig, host);
-        GigApplication application = findApplication(applicationId);
+        GigApplication application = applicationRepository.findWithLockById(applicationId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "APPLICATION_NOT_FOUND", "Application was not found."));
         if (!application.getGig().getId().equals(gigId)) {
             throw new ApiException(HttpStatus.NOT_FOUND, "APPLICATION_NOT_FOUND", "Application was not found.");
         }
@@ -203,6 +205,9 @@ public class GigService {
         }
         if (decision != GigApplicationStatus.ACCEPTED && decision != GigApplicationStatus.DECLINED) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_DECISION", "Decision must be ACCEPTED or DECLINED.");
+        }
+        if (decision == GigApplicationStatus.ACCEPTED && gig.getStatus() != GigStatus.OPEN) {
+            throw new ApiException(HttpStatus.CONFLICT, "GIG_NOT_OPEN", "This gig already has an accepted applicant or is closed.");
         }
         application.setStatus(decision);
         if (decision == GigApplicationStatus.ACCEPTED) {
@@ -353,6 +358,7 @@ public class GigService {
                 toGigResponse(application.getGig()),
                 profile.getId(),
                 profile.getDisplayName(),
+                profile.getOwner().getProfileImageUrl(),
                 application.getQuotedPricePaise(),
                 application.getNote(),
                 application.getStatus(),

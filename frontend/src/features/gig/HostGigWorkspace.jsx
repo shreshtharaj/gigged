@@ -1,9 +1,15 @@
 import { useEffect, useState } from 'react'
 import { closeGig, createGig, getGigApplications, getMyGigs, decideGigApplication, updateGig } from './gigApi.js'
 import HostBookings from '../booking/HostBookings.jsx'
-import InquiryInbox from '../inquiry/InquiryInbox.jsx'
+import { getArtistProfile } from '../artist/artistApi.js'
+import { ArtistProfileDetailsDialog } from '../artist/components/ArtistDirectory.jsx'
+import ExploreWorkspace from '../artist/ExploreWorkspace.jsx'
+import { startApplicationConversation } from '../inquiry/inquiryApi.js'
+import MessageCenter from '../messaging/MessageCenter.jsx'
+import FeedWorkspace from '../feed/FeedWorkspace.jsx'
 import IndianCityDatalist from '../../shared/components/IndianCityDatalist.jsx'
 import WorkspaceHeader from '../../shared/components/WorkspaceHeader.jsx'
+import '../artist/artist.css'
 import './gig.css'
 
 const emptyGig = {
@@ -35,6 +41,12 @@ export default function HostGigWorkspace({ session, onSignOut }) {
   const [editingId, setEditingId] = useState(null)
   const [selectedGigId, setSelectedGigId] = useState(null)
   const [applications, setApplications] = useState([])
+  const [profileDetails, setProfileDetails] = useState(null)
+  const [loadingProfileId, setLoadingProfileId] = useState(null)
+  const [openingMessageId, setOpeningMessageId] = useState(null)
+  const [selectedConversationId, setSelectedConversationId] = useState(null)
+  const [messageSelectionRequest, setMessageSelectionRequest] = useState(0)
+  const [bookingRefreshKey, setBookingRefreshKey] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -137,16 +149,52 @@ export default function HostGigWorkspace({ session, onSignOut }) {
   async function decide(application, decision) {
     setBusy(true)
     setError('')
+    setSuccess('')
     try {
       await decideGigApplication(session.accessToken, selectedGigId, application.id, decision)
       await loadApplications(selectedGigId)
       await loadGigs()
+      if (decision === 'ACCEPTED') {
+        setBookingRefreshKey((current) => current + 1)
+        setSuccess('Application accepted. A booking has been created with the gig date and artist details.')
+      }
     } catch (requestError) {
       setError(requestError.message)
     } finally {
       setBusy(false)
     }
   }
+
+  async function viewApplicantProfile(application) {
+    setLoadingProfileId(application.id)
+    setError('')
+    try {
+      setProfileDetails(await getArtistProfile(application.artistProfileId))
+    } catch (requestError) {
+      setError(requestError.message)
+    } finally {
+      setLoadingProfileId(null)
+    }
+  }
+
+  async function messageApplicant(application) {
+    setOpeningMessageId(application.id)
+    setError('')
+    try {
+      const conversation = await startApplicationConversation(session.accessToken, application.id)
+      setSelectedConversationId(conversation.id)
+      setMessageSelectionRequest((current) => current + 1)
+      document.getElementById('host-messages')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    } catch (requestError) {
+      setError(requestError.message)
+    } finally {
+      setOpeningMessageId(null)
+    }
+  }
+
+  const suggestedGig = gigs
+    .filter((item) => item.status === 'OPEN')
+    .sort((first, second) => first.eventDate.localeCompare(second.eventDate))[0]
 
   return (
     <main className="gig-shell">
@@ -155,7 +203,9 @@ export default function HostGigWorkspace({ session, onSignOut }) {
         <a href="#create-gig">Post a gig</a>
         <a href="#my-gigs">My gigs</a>
         <a href="#host-bookings">Bookings</a>
-        <a href="#host-inquiries">Inbox</a>
+        <a href="#host-messages">Messages</a>
+        <a href="#host-explore">Explore artists</a>
+        <a href="#host-feed">Feed</a>
       </nav>
       <div className="gig-layout">
         <section id="create-gig">
@@ -226,13 +276,41 @@ export default function HostGigWorkspace({ session, onSignOut }) {
               {applications.length === 0 && <p className="workspace-state">No applications yet.</p>}
               {applications.map((application) => (
                 <article key={application.id} className="applicant-card">
-                  <div><strong>{application.artistDisplayName}</strong><span>{application.status}</span></div>
+                  <div className="applicant-identity">
+                    <span className="applicant-avatar" aria-hidden="true">
+                      {application.artistProfileImageUrl
+                        ? <img src={application.artistProfileImageUrl} alt="" />
+                        : application.artistDisplayName.slice(0, 1).toUpperCase()}
+                    </span>
+                    <span className="applicant-identity-copy">
+                      <strong>{application.artistDisplayName}</strong>
+                      <small>{application.status}</small>
+                    </span>
+                  </div>
                   {application.quotedPricePaise != null && <p>Quote: ₹{(application.quotedPricePaise / 100).toLocaleString('en-IN')}</p>}
                   {application.note && <p>{application.note}</p>}
+                  <div className="gig-actions">
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      disabled={loadingProfileId === application.id}
+                      onClick={() => viewApplicantProfile(application)}
+                    >
+                      {loadingProfileId === application.id ? 'Loading profile...' : 'View profile'}
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      disabled={openingMessageId === application.id}
+                      onClick={() => messageApplicant(application)}
+                    >
+                      {openingMessageId === application.id ? 'Opening message...' : 'Message artist'}
+                    </button>
+                  </div>
                   {application.status === 'PENDING' && (
                     <div className="gig-actions">
-                      <button type="button" className="primary-button" onClick={() => decide(application, 'ACCEPTED')}>Accept</button>
-                      <button type="button" className="secondary-button" onClick={() => decide(application, 'DECLINED')}>Decline</button>
+                      <button type="button" className="primary-button" disabled={busy} onClick={() => decide(application, 'ACCEPTED')}>Accept</button>
+                      <button type="button" className="secondary-button" disabled={busy} onClick={() => decide(application, 'DECLINED')}>Decline</button>
                     </div>
                   )}
                 </article>
@@ -240,10 +318,36 @@ export default function HostGigWorkspace({ session, onSignOut }) {
             </div>
           )}
           </section>
-          <div id="host-bookings"><HostBookings accessToken={session.accessToken} /></div>
-          <div id="host-inquiries"><InquiryInbox accessToken={session.accessToken} role="HOST" currentUserId={session.user.id} /></div>
+          <div id="host-bookings"><HostBookings accessToken={session.accessToken} refreshKey={bookingRefreshKey} /></div>
         </aside>
       </div>
+      <section id="host-messages" className="host-wide-section">
+        <MessageCenter
+          accessToken={session.accessToken}
+          currentUserId={session.user.id}
+          role="HOST"
+          initialConversationId={selectedConversationId}
+          initialConversationRequest={messageSelectionRequest}
+        />
+      </section>
+      <section id="host-explore" className="host-wide-section">
+        <div className="host-wide-content">
+          <ExploreWorkspace
+            session={session}
+            preferenceCity={suggestedGig?.city || ''}
+            preferenceCategory={suggestedGig?.category || ''}
+          />
+        </div>
+      </section>
+      <section id="host-feed" className="host-wide-section">
+        <div className="host-wide-content">
+          <FeedWorkspace
+            session={session}
+            onExplore={() => document.getElementById('host-explore')?.scrollIntoView({ behavior: 'smooth' })}
+          />
+        </div>
+      </section>
+      {profileDetails && <ArtistProfileDetailsDialog profile={profileDetails} onClose={() => setProfileDetails(null)} />}
     </main>
   )
 }

@@ -17,6 +17,7 @@ import java.util.UUID;
 import static org.hamcrest.Matchers.is;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -147,6 +148,59 @@ class GigIntegrationTest extends IsolatedPostgresIntegrationTest {
                         .content(gigJson("Deadline Gig", "Deadline City", LocalDate.now().plusDays(31))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code", is("INVALID_RESPONSE_DEADLINE")));
+    }
+
+    @Test
+    void acceptingApplicationCreatesOneBookingAndPreventsAnotherAcceptance() throws Exception {
+        String hostToken = register("HOST");
+        String artistToken = register("ARTIST");
+        String otherArtistToken = register("ARTIST");
+        createArtistProfile(artistToken);
+        createArtistProfile(otherArtistToken);
+
+        String city = "AcceptedGig-" + UUID.randomUUID();
+        MvcResult gigResult = mockMvc.perform(post("/api/host/gigs")
+                        .header("Authorization", "Bearer " + hostToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(gigJson("Accepted gig", city)))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode gig = objectMapper.readTree(gigResult.getResponse().getContentAsString());
+        String gigId = gig.get("id").asText();
+        String eventDate = gig.get("eventDate").asText();
+
+        String firstApplicationId = apply(gigId, artistToken);
+        String secondApplicationId = apply(gigId, otherArtistToken);
+
+        mockMvc.perform(patch("/api/host/gigs/{gigId}/applications/{applicationId}", gigId, firstApplicationId)
+                        .header("Authorization", "Bearer " + hostToken)
+                        .param("decision", "ACCEPTED"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("ACCEPTED")));
+
+        mockMvc.perform(get("/api/host/bookings")
+                        .header("Authorization", "Bearer " + hostToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].artistProfileId").isNotEmpty())
+                .andExpect(jsonPath("$[0].eventDate").value(eventDate))
+                .andExpect(jsonPath("$[0].location").value(city))
+                .andExpect(jsonPath("$[0].status").value("REQUESTED"));
+
+        mockMvc.perform(patch("/api/host/gigs/{gigId}/applications/{applicationId}", gigId, secondApplicationId)
+                        .header("Authorization", "Bearer " + hostToken)
+                        .param("decision", "ACCEPTED"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code", is("GIG_NOT_OPEN")));
+    }
+
+    private String apply(String gigId, String artistToken) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/gigs/{gigId}/applications", gigId)
+                        .header("Authorization", "Bearer " + artistToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quotedPricePaise\":500000,\"note\":\"Available.\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asText();
     }
 
     private String register(String role) throws Exception {

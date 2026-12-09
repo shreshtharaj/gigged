@@ -14,6 +14,10 @@ export function getMyArtistProfile(accessToken) {
   })
 }
 
+export function getArtistProfile(profileId) {
+  return apiRequest(`/api/artists/${profileId}`)
+}
+
 export function saveMyArtistProfile(accessToken, profile) {
   return apiRequest('/api/artists/me/profile', {
     method: 'PUT',

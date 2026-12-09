@@ -118,6 +118,9 @@
 .artist-card-footer { display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 15px; color: var(--green); font-size: 10px; font-weight: 600; }
 .artist-card-footer > span { margin-right: auto; }
 .artist-profile-details-dialog h2 { margin: 7px 0 0; font-family: var(--serif); font-size: 28px; font-weight: 400; }
+.artist-details-identity { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+.artist-details-identity .artist-avatar { width: 52px; height: 52px; }
+.artist-details-identity .artist-details-meta { margin: 0; }
 .artist-details-meta { margin: 8px 0 14px; color: var(--muted); font-size: 11px; }
 .artist-details-bio { color: #55574f; font-size: 12px; line-height: 1.6; white-space: pre-wrap; }
 .artist-details-portfolio, .artist-details-reviews { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }

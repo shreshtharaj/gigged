@@ -1,6 +1,6 @@
 # Gigged
 
-Gigged MVP in progress: Spring Boot API and React client backed by PostgreSQL and Flyway migrations. PostgreSQL is the default and primary database. Current features include accounts, artist profiles and discovery, collaboration and inquiry messaging, detailed gig listings and applications, bookings, reviews, and moderation.
+Gigged MVP in progress: Spring Boot API and React client backed by PostgreSQL and Flyway migrations. PostgreSQL is the default and primary database. Current features include accounts, artist profiles and discovery, a unified messages inbox, detailed gig listings and applications, application-derived bookings, a public community feed with local media, follows, reviews, and moderation.
 
 ## Prerequisites
 
@@ -18,6 +18,16 @@ $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
 $rng.GetBytes($bytes)
 $env:GIGGED_DATABASE_PASSWORD = [Convert]::ToBase64String($bytes)
 $rng.Dispose()
+$jwtKeyPath = Join-Path $env:LOCALAPPDATA 'Gigged\jwt.secret'
+if (-not (Test-Path -LiteralPath $jwtKeyPath)) {
+  New-Item -ItemType Directory -Force -Path (Split-Path -Parent $jwtKeyPath) | Out-Null
+  $jwtBytes = New-Object byte[] 32
+  $jwtRandom = [Security.Cryptography.RandomNumberGenerator]::Create()
+  $jwtRandom.GetBytes($jwtBytes)
+  [System.IO.File]::WriteAllText($jwtKeyPath, [Convert]::ToBase64String($jwtBytes), [Text.Encoding]::ASCII)
+  $jwtRandom.Dispose()
+}
+$env:GIGGED_JWT_SECRET = (Get-Content -Raw -LiteralPath $jwtKeyPath).Trim()
 docker compose up -d postgres
 cd backend
 $env:JAVA_TOOL_OPTIONS = '-Duser.timezone=UTC'
@@ -26,14 +36,7 @@ mvn spring-boot:run
 
 The local Compose database uses the `gigged` database and username. Its password is required through `GIGGED_DATABASE_PASSWORD`, and its host port is bound only to `127.0.0.1`. Keep this password local and do not reuse it in deployed environments. An existing PostgreSQL volume keeps its previously initialized password; changing the environment variable alone does not rotate that stored password. Older commits contained a fixed local-only password, which remains in Git history; never reuse it, and rotate any database password if it was used by a database reachable beyond localhost.
 
-The API starts at `http://localhost:8080`. If `GIGGED_JWT_SECRET` is not set, the backend generates a random signing key at startup. Tokens then become invalid when the backend restarts. To keep tokens valid across local restarts, set a Base64-encoded key of at least 32 bytes in the shell before starting the backend:
-
-Access tokens expire after one hour. If an open workspace receives an expired-token response, Gigged returns you to sign in.
-
-```powershell
-$env:GIGGED_JWT_SECRET = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('replace-with-a-private-local-key-of-at-least-32-bytes'))
-mvn spring-boot:run
-```
+The API starts at `http://localhost:8080`. The startup command saves a randomly generated JWT signing key outside the repository in your local Windows application data directory and reuses it on later backend starts. Access tokens still expire after one hour. If the key file is deleted or replaced, existing tokens become invalid. Do not use this local key in a deployed environment; configure a separate secret through the hosting provider.
 
 Do not use a development key in a deployed environment. Configure a separate secret through the hosting provider.
 
@@ -109,11 +112,21 @@ Open `http://localhost:5173`. Vite proxies `/api` requests and public `/media` p
 | POST | `/api/reports` | Authenticated |
 | GET/PATCH | `/api/admin/reports` and `/api/admin/reports/{reportId}` | ADMIN only |
 | GET/POST | `/api/inquiries` | HOST or ARTIST participant |
+| POST | `/api/inquiries/applications/{applicationId}` | HOST or ARTIST on the application |
 | GET/POST | `/api/inquiries/{conversationId}/messages` | HOST or ARTIST participant only |
+| GET/POST | `/api/feed/posts` | Authenticated HOST or ARTIST; posts are visible to signed-in members |
+| DELETE | `/api/feed/posts/{postId}` | Post author only |
+| GET | `/api/follows/summary` | Authenticated HOST or ARTIST; follower/following counts |
+| GET | `/api/follows?direction=FOLLOWERS\|FOLLOWING` | Authenticated HOST or ARTIST; paginated member list |
+| POST/DELETE | `/api/follows/{userId}` | Authenticated HOST or ARTIST |
 
 Passwords are hashed with BCrypt. The app uses stateless bearer JWTs; the React client keeps its token in memory and clears it on sign out. PostgreSQL is the default database, and Flyway applies versioned schema migrations at startup.
 
 Artist profiles remain hidden from public discovery until an admin approves them. Collaborator discovery shows only approved profiles that explicitly opt in. Artist-to-artist direct messages open a private thread immediately; the thread does not create a booking or reserve an event date. Each performer is booked separately in this MVP.
+
+Gig and application messages and artist collaboration threads are shown together in the Messages inbox. Hosts can open an applicant's profile or message directly from the application card. Accepting an application creates a `REQUESTED` booking with the artist, event date, city, and quote from the application and gig; the host does not re-enter those details, and the artist still confirms the booking.
+
+Hosts and artists can post updates in the shared feed; hosts can also publish event announcements. Feed uploads accept JPEG/PNG images up to 5 MB and MP4/WebM videos up to 25 MB. Files are validated and saved in the configured media directory, which must be on persistent storage in deployments. Members can follow or unfollow other hosts and artists and filter the feed to followed accounts.
 
 ## PostgreSQL database
 
@@ -159,7 +172,9 @@ Backups are not active until the Railway variables are configured and the reposi
 
 ## Profile photos and AI bio drafts
 
-Profile photos are limited to JPEG or PNG files up to 5 MB. The backend validates the image, resizes it, stores a normalized JPEG under `GIGGED_MEDIA_DIRECTORY` (default: `backend/uploads` when launched from the backend folder), and serves it from `/media/`. The directory is ignored by Git. Use persistent storage for this directory in deployments; deleting it removes uploaded photos.
+Profile photos are limited to JPEG or PNG files up to 5 MB. The backend validates the image, resizes it, stores a normalized JPEG under `GIGGED_MEDIA_DIRECTORY` (default: `backend/uploads` when launched from the backend folder), and serves it from `/media/`.
+
+Feed images and videos are also stored in `GIGGED_MEDIA_DIRECTORY`. Feed images are normalized to JPEG; uploaded video formats are MP4 and WebM. The directory is ignored by Git. Use persistent storage for this directory in deployments; deleting it removes uploaded profile photos and feed media.
 
 Gemini bio drafting is optional and disabled until a server-side key is configured. Set `GEMINI_API_KEY` in the same shell or hosting environment as the backend; the key is never sent to or stored in the browser. The default model is `gemini-3.5-flash-lite`; override it with `GEMINI_MODEL`. Configure a usage quota for the key in Google AI Studio/Google Cloud. Drafting sends only the artist name, category, city, genres and performance roles to Google. Artists can edit the returned draft before saving it.
 
@@ -188,7 +203,7 @@ The root [Dockerfile](Dockerfile) builds the React frontend and packages it with
 
    Generate a JWT key locally with `node -e "console.log(require('crypto').randomBytes(48).toString('base64'))"` and paste it directly into Railway's variable editor. Never commit it or share it in chat. Set `GEMINI_API_KEY` there only if you want to enable AI bio drafts.
 3. Generate a public domain for the application service. The CORS origin variable above uses Railway's `RAILWAY_PUBLIC_DOMAIN`; alternatively, set it to the exact `https://` URL Railway assigns.
-4. Attach a Railway volume to the application service at `/data`. This preserves uploaded profile photos across deployments. Railway's PostgreSQL service persists database records separately.
+4. Attach a Railway volume to the application service at `/data`. This preserves uploaded profile photos and feed media across deployments. Railway's PostgreSQL service persists database records separately.
 
 Railway routes traffic to the container's `PORT`; health checks use `/actuator/health`. The PostgreSQL connection settings also support Railway's `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, and `PGPASSWORD` variables directly.
 

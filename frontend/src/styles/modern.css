@@ -290,8 +290,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 .directory-quick-picks button:hover, .gig-quick-picks button:hover, .suggestion-row button:hover, .choice-chip:hover { transform: translateY(-1px); border-color: #b8d0bf; background: #e6f1e7; }
 .directory-filters, .gig-filter-row { gap: 10px 13px; margin-bottom: 24px; padding: 20px; border: 1px solid #e6ebe6; border-radius: 17px; background: #fff; box-shadow: 0 8px 28px rgb(23 35 33 / 4%); }
-.artist-field > span, .gig-filter-row label, .booking-request-form label, .inquiry-start label { color: #44524b; font-size: 11px; font-weight: 750; }
-.artist-field input, .artist-field textarea, .artist-field select, .date-entry-row input, .directory-filters input, .gig-filter-row input, .gig-filter-row select, .booking-request-form input, .booking-request-form select, .availability-controls input, .review-controls select, .review-controls input, .inquiry-start input, .inquiry-start select, .inquiry-start textarea, .inquiry-thread form textarea {
+.artist-field > span, .gig-filter-row label, .availability-controls label { color: #44524b; font-size: 11px; font-weight: 750; }
+.artist-field input, .artist-field textarea, .artist-field select, .date-entry-row input, .directory-filters input, .gig-filter-row input, .gig-filter-row select, .availability-controls input, .review-controls select, .review-controls input {
   min-height: 45px;
   padding: 10px 12px;
   border: 1px solid #e0e6e1;
@@ -301,7 +301,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   background-color: #fbfcfa;
   transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease;
 }
-.artist-field input:focus, .artist-field textarea:focus, .artist-field select:focus, .date-entry-row input:focus, .directory-filters input:focus, .gig-filter-row input:focus, .booking-request-form input:focus, .booking-request-form select:focus, .inquiry-start input:focus, .inquiry-start select:focus, .inquiry-start textarea:focus { border-color: #8daf9a; background: #fff; box-shadow: 0 0 0 4px rgb(22 75 66 / 8%); }
+.artist-field input:focus, .artist-field textarea:focus, .artist-field select:focus, .date-entry-row input:focus, .directory-filters input:focus, .gig-filter-row input:focus { border-color: #8daf9a; background: #fff; box-shadow: 0 0 0 4px rgb(22 75 66 / 8%); }
 .artist-field textarea { min-height: 100px; }
 .artist-form-grid { gap: 0 18px; }
 .artist-profile-form { max-width: 940px; padding: 25px; border: 1px solid #e6ebe6; border-radius: 20px; background: #fff; box-shadow: var(--shadow-soft); }
@@ -368,7 +368,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 
 .booking-section { padding-top: 4px; }
 .booking-section > h2 { margin: 0 0 18px; font-family: var(--serif); font-size: 30px; font-weight: 400; }
-.booking-request-form { gap: 11px; padding: 18px; border: 1px solid #e5eae5; border-radius: 17px; background: #fff; box-shadow: 0 8px 24px rgb(23 35 33 / 4%); }
+.booking-automation-note { margin: -7px 0 16px; color: var(--muted); font-size: 11px; line-height: 1.5; }
 .booking-card { padding: 16px; }
 .booking-status { padding: 5px 9px; border-radius: 999px; color: #326652; font-size: 9px; font-weight: 800; background: #e9f4eb; }
 .booking-layout { gap: 27px; }
@@ -397,8 +397,12 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .trust-filter button { border-color: #e0e7e0; border-radius: 999px; font-size: 10px; font-weight: 750; }
 .trust-filter button.selected { border-color: var(--green); background: var(--green); }
 .report-card { padding: 18px; }
-.host-section-nav + .gig-layout section[id], .host-section-nav + .gig-layout #host-bookings, .host-section-nav + .gig-layout #host-inquiries { scroll-margin-top: 145px; }
+.host-section-nav + .gig-layout section[id], .host-section-nav + .gig-layout #host-bookings, .host-wide-section { scroll-margin-top: 145px; }
 .gig-layout aside > section { margin-bottom: 18px; }
+.applicant-card .applicant-identity { justify-content: flex-start; }
+.applicant-card .applicant-avatar { border: 2px solid #fff; box-shadow: 0 4px 13px rgb(23 35 33 / 10%); }
+.host-wide-section { margin: 0 auto 20px; }
+.host-wide-content { width: min(1180px, calc(100% - 36px)); margin: 0 auto; padding: 28px 0 40px; }
 
 .dialog-backdrop { background: rgb(11 27 23 / 56%); backdrop-filter: blur(6px); animation: fade-in 160ms ease both; }
 .collaboration-dialog { border: 1px solid #e4e9e4; border-radius: 22px; box-shadow: 0 30px 90px rgb(0 0 0 / 25%); animation: rise-in 240ms ease both; }
@@ -486,7 +490,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .directory-filters, .gig-filter-row { grid-template-columns: 1fr; padding: 14px; }
   .artist-form-grid { grid-template-columns: 1fr; }
   .artist-field-wide { grid-column: auto; }
-  .booking-request-form { grid-template-columns: 1fr; padding: 14px; }
   .booking-layout aside { padding-left: 0; }
   .review-controls { grid-template-columns: 1fr; }
   .workspace-profile-label { display: none; }

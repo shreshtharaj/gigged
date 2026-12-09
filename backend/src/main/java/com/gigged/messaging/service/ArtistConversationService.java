@@ -149,6 +149,7 @@ public class ArtistConversationService {
                 partnerProfile == null ? null : partnerProfile.getId(),
                 partnerProfile == null ? partner.getName() : partnerProfile.getDisplayName(),
                 partnerProfile == null ? null : partnerProfile.getCity(),
+                partner.getProfileImageUrl(),
                 conversation.getPurpose(),
                 conversation.getRoleSought(),
                 conversation.getPreferredStyle(),

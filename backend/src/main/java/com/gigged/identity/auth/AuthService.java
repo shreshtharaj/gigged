@@ -8,7 +8,6 @@ import com.gigged.identity.repository.RevokedTokenRepository;
 import com.gigged.identity.repository.UserRepository;
 import io.jsonwebtoken.Claims;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -78,7 +77,11 @@ public class AuthService {
     public AuthDtos.AuthResponse login(AuthDtos.LoginRequest request) {
         UserAccount user = userRepository.findByEmail(normalizeEmail(request.email()))
                 .filter(account -> passwordEncoder.matches(request.password(), account.getPassword()))
-                .orElseThrow(() -> new BadCredentialsException("Email or password is incorrect."));
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.UNAUTHORIZED,
+                        "INVALID_CREDENTIALS",
+                        "Email or password is incorrect."
+                ));
         return authResponse(user);
     }
 
