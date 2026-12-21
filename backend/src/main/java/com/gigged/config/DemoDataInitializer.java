@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 @Component
@@ -96,6 +97,9 @@ public class DemoDataInitializer implements ApplicationRunner {
 
         ArtistProfile profile = new ArtistProfile(owner);
         profile.updateDetails(
+                demo.displayName().toLowerCase(Locale.ROOT)
+                        .replaceAll("[^a-z0-9._]+", "_")
+                        .replaceAll("^[_\\.]+|[_\\.]+$", ""),
                 demo.displayName(),
                 demo.category(),
                 demo.city(),

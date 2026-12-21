@@ -2,15 +2,33 @@ import { useEffect, useState } from 'react'
 import { registerAccount, revokeSession, signIn, verifyRoleAccess } from './authApi.js'
 
 const sessionExpiredMessage = 'Your session expired. Please sign in again.'
+const sessionStorageKey = 'gigged.session'
+const profileSetupStorageKey = (userId) => `gigged.artist-profile-setup.${userId}`
+
+function loadStoredSession() {
+  const storedSession = window.sessionStorage.getItem(sessionStorageKey)
+  if (!storedSession) return null
+
+  try {
+    const session = JSON.parse(storedSession)
+    if (session?.accessToken && session?.user?.role) return session
+  } catch {
+    // Discard invalid session data and return to the signed-out state.
+  }
+
+  window.sessionStorage.removeItem(sessionStorageKey)
+  return null
+}
 
 export default function useAuth() {
-  const [session, setSession] = useState(null)
+  const [session, setSession] = useState(loadStoredSession)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [sessionExpired, setSessionExpired] = useState(false)
 
   useEffect(() => {
     function expireSession() {
+      window.sessionStorage.removeItem(sessionStorageKey)
       setSession(null)
       setBusy(false)
       setNotice(sessionExpiredMessage)
@@ -35,7 +53,16 @@ export default function useAuth() {
         : await signIn({ email: credentials.email, password: credentials.password })
 
       await verifyRoleAccess(result.user.role, result.accessToken)
-      setSession(result)
+      if (credentials.mode === 'register' && result.user.role === 'ARTIST') {
+        window.localStorage.setItem(profileSetupStorageKey(result.user.id), 'true')
+      }
+      const requiresArtistProfileSetup = result.user.role === 'ARTIST'
+        && window.localStorage.getItem(profileSetupStorageKey(result.user.id)) === 'true'
+      const authenticatedSession = requiresArtistProfileSetup
+        ? { ...result, requiresArtistProfileSetup: true }
+        : result
+      window.sessionStorage.setItem(sessionStorageKey, JSON.stringify(authenticatedSession))
+      setSession(authenticatedSession)
       return { ok: true }
     } catch (error) {
       return {
@@ -57,10 +84,19 @@ export default function useAuth() {
     } catch {
       setNotice('Your session was cleared locally. Sign in again to continue.')
     } finally {
+      window.sessionStorage.removeItem(sessionStorageKey)
       setSession(null)
       setBusy(false)
     }
   }
 
-  return { session, busy, notice, sessionExpired, authenticate, signOut }
+  function completeArtistProfileSetup() {
+    if (!session?.requiresArtistProfileSetup) return
+    window.localStorage.removeItem(profileSetupStorageKey(session.user.id))
+    const updatedSession = { ...session, requiresArtistProfileSetup: false }
+    window.sessionStorage.setItem(sessionStorageKey, JSON.stringify(updatedSession))
+    setSession(updatedSession)
+  }
+
+  return { session, busy, notice, sessionExpired, authenticate, signOut, completeArtistProfileSetup }
 }

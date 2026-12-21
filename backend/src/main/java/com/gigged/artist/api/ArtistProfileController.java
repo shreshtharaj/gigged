@@ -6,9 +6,11 @@ import com.gigged.common.api.PageResponse;
 import com.gigged.common.error.ApiException;
 import com.gigged.identity.model.UserAccount;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -22,6 +24,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api")
+@Validated
 public class ArtistProfileController {
     private final ArtistProfileService profileService;
     private final GeminiBioService bioService;
@@ -33,6 +36,7 @@ public class ArtistProfileController {
 
     @GetMapping("/artists")
     public PageResponse<ArtistDtos.ProfileResponse> search(
+            @RequestParam(required = false) @Size(max = 30) String username,
             @RequestParam(required = false) String category,
             @RequestParam(required = false) String city,
             @RequestParam(required = false) String genre,
@@ -49,6 +53,7 @@ public class ArtistProfileController {
         validatePage(page, size);
         ArtistDtos.SearchFilters filters = new ArtistDtos.SearchFilters(
                 collaboratorsOnly,
+                username,
                 category,
                 city,
                 genre,

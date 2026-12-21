@@ -83,7 +83,7 @@ Open `http://localhost:5173`. Vite proxies `/api` requests and public `/media` p
 | POST | `/api/me/profile/photo` | Authenticated; JPEG/PNG profile photo upload |
 | GET | `/api/host/area` | HOST only |
 | GET | `/api/artist/area` | ARTIST only |
-| GET | `/api/artists` | Public; approved profiles only; supports filters and pagination |
+| GET | `/api/artists` | Public; approved profiles only; supports username/handle, filters and pagination |
 | GET | `/api/artists/{profileId}` | Public; approved profiles only |
 | GET/PUT | `/api/artists/me/profile` | ARTIST only |
 | POST | `/api/artists/me/profile/bio-draft` | ARTIST only; drafts a bio with Gemini |
@@ -120,9 +120,9 @@ Open `http://localhost:5173`. Vite proxies `/api` requests and public `/media` p
 | GET | `/api/follows?direction=FOLLOWERS\|FOLLOWING` | Authenticated HOST or ARTIST; paginated member list |
 | POST/DELETE | `/api/follows/{userId}` | Authenticated HOST or ARTIST |
 
-Passwords are hashed with BCrypt. The app uses stateless bearer JWTs; the React client keeps its token in memory and clears it on sign out. PostgreSQL is the default database, and Flyway applies versioned schema migrations at startup.
+Passwords are hashed with BCrypt. The app uses stateless bearer JWTs; the React client stores the current session in tab-scoped session storage so a page reload preserves sign-in, and clears it on sign out or session expiry. Access tokens still expire after one hour. PostgreSQL is the default database, and Flyway applies versioned schema migrations at startup.
 
-Artist profiles remain hidden from public discovery until an admin approves them. Collaborator discovery shows only approved profiles that explicitly opt in. Artist-to-artist direct messages open a private thread immediately; the thread does not create a booking or reserve an event date. Each performer is booked separately in this MVP.
+Artist profiles remain hidden from public discovery until an admin approves them. New artist accounts must create and save an artist profile before entering the feed. Existing artist profiles receive a unique public username derived from their display name during migration; artists can change it in profile settings. The catalogue searches all approved profiles by handle case-insensitively and labels profiles that opt into collaboration as collaborators. Artist-to-artist direct messages open a private thread immediately; the thread does not create a booking or reserve an event date. Each performer is booked separately in this MVP.
 
 Gig and application messages and artist collaboration threads are shown together in the Messages inbox. Hosts can open an applicant's profile or message directly from the application card. Accepting an application creates a `REQUESTED` booking with the artist, event date, city, and quote from the application and gig; the host does not re-enter those details, and the artist still confirms the booking.
 

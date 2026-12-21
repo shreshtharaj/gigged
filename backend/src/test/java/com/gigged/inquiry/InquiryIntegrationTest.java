@@ -164,6 +164,7 @@ class InquiryIntegrationTest extends IsolatedPostgresIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
+                          "username":"inquiry_artist",
                                   "displayName":"Inquiry Artist",
                                   "category":"Music",
                                   "city":"Bengaluru",

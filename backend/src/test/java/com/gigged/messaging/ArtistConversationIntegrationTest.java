@@ -152,8 +152,13 @@ class ArtistConversationIntegrationTest extends IsolatedPostgresIntegrationTest 
     }
 
     private String profileJson(String name, String city, boolean openToCollaboration) {
+        String usernameBase = name.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9._]+", "_");
+        String citySuffix = city.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]", "");
+        citySuffix = citySuffix.substring(Math.max(0, citySuffix.length() - 7));
+        String username = usernameBase + "_" + citySuffix;
         return """
                 {
+                  "username":"%s",
                   "displayName":"%s",
                   "category":"Music",
                   "city":"%s",
@@ -168,7 +173,7 @@ class ArtistConversationIntegrationTest extends IsolatedPostgresIntegrationTest 
                   "travelRadiusKm":35,
                   "collaborationNote":"Looking for bandmates."
                 }
-                """.formatted(name, city, openToCollaboration, city);
+                """.formatted(username, name, city, openToCollaboration, city);
     }
 
     private record TestArtist(String token, String profileId) {

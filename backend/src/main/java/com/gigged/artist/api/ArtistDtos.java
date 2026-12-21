@@ -3,6 +3,7 @@ package com.gigged.artist.api;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
@@ -16,6 +17,8 @@ public final class ArtistDtos {
     }
 
     public record ProfileRequest(
+            @NotBlank @Size(min = 3, max = 30) @Pattern(regexp = "^[a-zA-Z0-9](?:[a-zA-Z0-9._]{1,28}[a-zA-Z0-9])$")
+            String username,
             @NotBlank @Size(max = 100) String displayName,
             @NotBlank @Size(max = 80) String category,
             @NotBlank @Size(max = 100) String city,
@@ -36,6 +39,7 @@ public final class ArtistDtos {
 
     public record ProfileResponse(
             UUID id,
+            String username,
             String displayName,
             String profileImageUrl,
             String category,
@@ -69,17 +73,18 @@ public final class ArtistDtos {
     public record BioGenerationResponse(String bio) {
     }
 
-        public record SearchFilters(
-                        boolean collaboratorsOnly,
-                        String category,
-                        String city,
-                        String genre,
-                        String instrument,
-                        String style,
-                        String roleSeeking,
-                        Long minPricePaise,
-                        Long maxPricePaise,
-                        LocalDate availableDate
-        ) {
-        }
+    public record SearchFilters(
+            boolean collaboratorsOnly,
+            String username,
+            String category,
+            String city,
+            String genre,
+            String instrument,
+            String style,
+            String roleSeeking,
+            Long minPricePaise,
+            Long maxPricePaise,
+            LocalDate availableDate
+    ) {
+    }
 }

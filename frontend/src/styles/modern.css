@@ -273,9 +273,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .workspace-state, .directory-empty, .conversation-empty { color: var(--muted); }
 
 .artist-directory, .artist-profile-section, .booking-section, .inquiry-inbox, .trust-admin-content, .gig-layout > section, .gig-layout > aside { animation: rise-in 420ms ease both; }
-.directory-mode { padding: 4px; border-color: #e8ece7; border-radius: 999px; background: #fff; }
-.directory-mode button { min-height: 36px; border-radius: 999px; }
-.directory-mode button.selected { background: var(--green); }
 .directory-quick-picks, .gig-quick-picks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -5px 0 14px; }
 .directory-quick-picks > span, .gig-quick-picks > span { margin-right: 3px; color: #818a84; font-size: 10px; font-weight: 750; }
 .directory-quick-picks button, .gig-quick-picks button, .suggestion-row button, .choice-chip {
@@ -1127,6 +1124,11 @@ body {
   background: #111a2d;
 }
 
+.directory-filter-menu[open] .directory-filters {
+  background: #111a2d;
+  box-shadow: 0 24px 64px rgb(0 0 0 / 48%), inset 0 1px rgb(255 255 255 / 5%);
+}
+
 .workspace-profile-identity {
   border-color: var(--line);
 }
@@ -1143,6 +1145,7 @@ body {
 
 .workspace-profile-identity span,
 .artist-card-title p,
+.artist-card-title .artist-card-username,
 .artist-card-bio,
 .gig-card-description,
 .collaboration-summary,
@@ -1219,15 +1222,12 @@ body {
   box-shadow: 0 0 18px rgb(67 230 208 / 10%);
 }
 
-.directory-mode,
-.directory-mode button,
 .trust-filter button {
   border-color: var(--line);
   color: #bdc9dc;
   background: rgb(255 255 255 / 4%);
 }
 
-.directory-mode button.selected,
 .trust-filter button.selected {
   border-color: transparent;
   color: #07141d;

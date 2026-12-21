@@ -94,6 +94,7 @@ class UserProfileIntegrationTest extends IsolatedPostgresIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
+                          "username":"updated_artist",
                                   "displayName":"Updated Artist",
                                   "category":"Music",
                                   "city":"Pune",

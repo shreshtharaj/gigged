@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getMyArtistProfile, searchArtists, startArtistConversation } from '../artistApi.js'
 import { getArtistReviews, submitReport } from '../../trust/trustApi.js'
 import IndianCityDatalist from '../../../shared/components/IndianCityDatalist.jsx'
 
 const emptyFilters = {
+  username: '',
   category: '',
   city: '',
   genre: '',
@@ -51,7 +52,11 @@ function ArtistCard({ profile, canMessage, onMessage, onReport, onViewProfile })
             : profile.displayName.slice(0, 1).toUpperCase()}
         </div>
         <div className="artist-card-title">
-          <h2>{profile.displayName}</h2>
+          <div className="artist-card-name">
+            <h2>{profile.displayName}</h2>
+            <span className="artist-type-badge">{profile.openToCollaboration ? 'Collaborator' : 'Artist'}</span>
+          </div>
+          <p className="artist-card-username">@{profile.username}</p>
           <p>{profile.category} <span aria-hidden="true">·</span> {profile.city}</p>
         </div>
       </div>
@@ -112,6 +117,7 @@ export function ArtistProfileDetailsDialog({ profile, onClose }) {
           <div>
             <p className="eyebrow">ARTIST PROFILE</p>
             <h2 id="artist-details-title">{profile.displayName}</h2>
+            <p className="artist-card-username">@{profile.username}</p>
           </div>
           <button type="button" className="icon-close" aria-label="Close profile" onClick={onClose}>×</button>
         </div>
@@ -235,17 +241,15 @@ function CollaboratorDialog({ profile, onClose, accessToken, onCreated }) {
 export default function ArtistDirectory({
   session = null,
   initialFilters = {},
-  initialCollaboratorsOnly = false,
   onOpenConversation = () => {},
   onSignIn = () => {},
 }) {
   const [filters, setFilters] = useState(() => ({ ...emptyFilters, ...initialFilters }))
   const [activeFilters, setActiveFilters] = useState(() => ({
-    collaboratorsOnly: initialCollaboratorsOnly,
+    username: initialFilters.username || '',
     category: initialFilters.category || '',
     city: initialFilters.city || '',
   }))
-  const [collaboratorsOnly, setCollaboratorsOnly] = useState(initialCollaboratorsOnly)
   const [ownProfileId, setOwnProfileId] = useState(null)
   const [profiles, setProfiles] = useState([])
   const [page, setPage] = useState(0)
@@ -254,6 +258,7 @@ export default function ArtistDirectory({
   const [error, setError] = useState('')
   const [selectedProfile, setSelectedProfile] = useState(null)
   const [profileDetails, setProfileDetails] = useState(null)
+  const filterMenuRef = useRef(null)
 
   useEffect(() => {
     let active = true
@@ -288,20 +293,21 @@ export default function ArtistDirectory({
   function search(event) {
     event.preventDefault()
     applySearch(filters)
+    if (filterMenuRef.current) filterMenuRef.current.open = false
   }
 
   function applySearch(nextValues) {
     const nextFilters = {
-      collaboratorsOnly,
+      username: nextValues.username.trim().replace(/^@/, ''),
       category: nextValues.category,
       city: nextValues.city,
       genre: nextValues.genre,
-      instrument: collaboratorsOnly ? nextValues.instrument : '',
-      style: collaboratorsOnly ? nextValues.style : '',
-      roleSeeking: collaboratorsOnly ? nextValues.roleSeeking : '',
+      instrument: nextValues.instrument,
+      style: nextValues.style,
+      roleSeeking: nextValues.roleSeeking,
       availableDate: nextValues.availableDate,
-      minPricePaise: collaboratorsOnly ? '' : priceToPaise(nextValues.minPriceRupees),
-      maxPricePaise: collaboratorsOnly ? '' : priceToPaise(nextValues.maxPriceRupees),
+      minPricePaise: priceToPaise(nextValues.minPriceRupees),
+      maxPricePaise: priceToPaise(nextValues.maxPriceRupees),
     }
     setPage(0)
     setActiveFilters(nextFilters)
@@ -311,6 +317,7 @@ export default function ArtistDirectory({
     const nextFilters = { ...filters, ...values }
     setFilters(nextFilters)
     applySearch(nextFilters)
+    if (filterMenuRef.current) filterMenuRef.current.open = false
   }
 
   function createdConversation(conversation) {
@@ -344,41 +351,49 @@ export default function ArtistDirectory({
         </div>
         {session?.user.role === 'ARTIST' && <span className="role-tag">ARTIST VIEW</span>}
       </div>
-      <p className="workspace-intro">Browse artist profiles. Collaborator search only includes artists who opt in.</p>
+      <p className="workspace-intro">Search every artist profile by username, or use filters to narrow your results.</p>
 
-      <div className="directory-mode" role="group" aria-label="Artist search mode">
-        <button type="button" className={!collaboratorsOnly ? 'selected' : ''} aria-pressed={!collaboratorsOnly} onClick={() => setCollaboratorsOnly(false)}>All artists</button>
-        <button type="button" className={collaboratorsOnly ? 'selected' : ''} aria-pressed={collaboratorsOnly} onClick={() => setCollaboratorsOnly(true)}>Collaborators</button>
-      </div>
-
-      <div className="directory-quick-picks" aria-label="Popular searches">
-        <span>Popular:</span>
-        <button type="button" onClick={() => quickSearch({ category: 'Music' })}>Live music</button>
-        <button type="button" onClick={() => quickSearch({ category: 'Dance' })}>Dance</button>
-        <button type="button" onClick={() => quickSearch({ city: 'Bengaluru' })}>Bengaluru</button>
-        <button type="button" onClick={() => quickSearch({ city: 'Mysuru' })}>Mysuru</button>
-      </div>
-
-      <form className="directory-filters" onSubmit={search}>
-        <label className="artist-field"><span>Category</span><input list="artist-category-suggestions" name="category" value={filters.category} onChange={updateFilter} placeholder="Any category" /></label>
-        <label className="artist-field"><span>City</span><input list="artist-city-suggestions" name="city" value={filters.city} onChange={updateFilter} placeholder="Any city" /><IndianCityDatalist id="artist-city-suggestions" /></label>
-        <label className="artist-field"><span>Genre or style</span><input list="artist-genre-suggestions" name="genre" value={filters.genre} onChange={updateFilter} placeholder="Any style" /></label>
-        <datalist id="artist-category-suggestions"><option value="Music" /><option value="Dance" /><option value="DJ" /><option value="Comedy" /></datalist>
-        <datalist id="artist-genre-suggestions"><option value="Acoustic" /><option value="Classical" /><option value="Electronic" /><option value="Jazz" /><option value="Pop" /></datalist>
-        {collaboratorsOnly ? (
-          <>
+      <form className="directory-search-form" onSubmit={search}>
+        <label className="visually-hidden" htmlFor="artist-username-search">Search by username</label>
+        <input
+          id="artist-username-search"
+          className="directory-search-input"
+          name="username"
+          type="search"
+          value={filters.username}
+          onChange={updateFilter}
+          placeholder="Search by username"
+        />
+        <button type="submit" className="primary-button">Search</button>
+        <details ref={filterMenuRef} className="directory-filter-menu">
+          <summary aria-label="Open artist filters" title="Filters">
+            <span aria-hidden="true">⋯</span>
+            <span className="visually-hidden">Filters</span>
+          </summary>
+          <div className="directory-filters">
+            <div className="directory-filter-options">
+              <div className="directory-quick-picks" aria-label="Popular searches">
+                <span>Popular:</span>
+                <button type="button" onClick={() => quickSearch({ category: 'Music' })}>Live music</button>
+                <button type="button" onClick={() => quickSearch({ category: 'Dance' })}>Dance</button>
+                <button type="button" onClick={() => quickSearch({ city: 'Bengaluru' })}>Bengaluru</button>
+                <button type="button" onClick={() => quickSearch({ city: 'Mysuru' })}>Mysuru</button>
+              </div>
+            </div>
+            <label className="artist-field"><span>Category</span><input list="artist-category-suggestions" name="category" value={filters.category} onChange={updateFilter} placeholder="Any category" /></label>
+            <label className="artist-field"><span>City</span><input list="artist-city-suggestions" name="city" value={filters.city} onChange={updateFilter} placeholder="Any city" /><IndianCityDatalist id="artist-city-suggestions" /></label>
+            <label className="artist-field"><span>Genre or style</span><input list="artist-genre-suggestions" name="genre" value={filters.genre} onChange={updateFilter} placeholder="Any style" /></label>
+            <datalist id="artist-category-suggestions"><option value="Music" /><option value="Dance" /><option value="DJ" /><option value="Comedy" /></datalist>
+            <datalist id="artist-genre-suggestions"><option value="Acoustic" /><option value="Classical" /><option value="Electronic" /><option value="Jazz" /><option value="Pop" /></datalist>
             <label className="artist-field"><span>Instrument</span><input list="artist-instrument-suggestions" name="instrument" value={filters.instrument} onChange={updateFilter} placeholder="Any instrument" /></label>
-            <label className="artist-field"><span>Role sought</span><input name="roleSeeking" value={filters.roleSeeking} onChange={updateFilter} placeholder="Any role" /></label>
             <datalist id="artist-instrument-suggestions"><option value="Guitar" /><option value="Keyboard" /><option value="Percussion" /><option value="Vocals" /></datalist>
+            <label className="artist-field"><span>Role sought</span><input name="roleSeeking" value={filters.roleSeeking} onChange={updateFilter} placeholder="Any role" /></label>
             <label className="artist-field"><span>Available on</span><input name="availableDate" type="date" value={filters.availableDate} onChange={updateFilter} /></label>
-          </>
-        ) : (
-          <>
             <label className="artist-field"><span>Minimum price (INR)</span><input name="minPriceRupees" type="number" min="0" value={filters.minPriceRupees} onChange={updateFilter} /></label>
             <label className="artist-field"><span>Maximum price (INR)</span><input name="maxPriceRupees" type="number" min="0" value={filters.maxPriceRupees} onChange={updateFilter} /></label>
-          </>
-        )}
-        <button type="submit" className="primary-button filter-submit">Search artists</button>
+            <button type="submit" className="primary-button filter-submit">Apply filters</button>
+          </div>
+        </details>
       </form>
 
       {error && <p className="workspace-error" role="alert">{error}</p>}
@@ -389,7 +404,7 @@ export default function ArtistDirectory({
               <ArtistCard
                 key={profile.id}
                 profile={profile}
-                canMessage={canMessage && collaboratorsOnly && profile.id !== ownProfileId}
+                canMessage={canMessage && profile.openToCollaboration && profile.id !== ownProfileId}
                 onMessage={setSelectedProfile}
                 onReport={session ? reportProfile : null}
                 onViewProfile={setProfileDetails}
@@ -418,7 +433,7 @@ export default function ArtistDirectory({
       {profileDetails && (
         <ArtistProfileDetailsDialog profile={profileDetails} onClose={() => setProfileDetails(null)} />
       )}
-      {!session && collaboratorsOnly && profiles.length > 0 && (
+      {!session && profiles.some((profile) => profile.openToCollaboration) && (
         <p className="directory-signin-note"><button type="button" className="inline-link" onClick={onSignIn}>Sign in as an artist</button> to message collaborators.</p>
       )}
     </section>

@@ -134,6 +134,7 @@ class BookingIntegrationTest extends IsolatedPostgresIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
+                          "username":"booking_artist",
                                   "displayName":"Booking Artist",
                                   "category":"Music",
                                   "city":"Bengaluru",

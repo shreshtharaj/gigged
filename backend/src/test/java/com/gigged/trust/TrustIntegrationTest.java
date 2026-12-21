@@ -141,6 +141,7 @@ class TrustIntegrationTest extends IsolatedPostgresIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
+                          "username":"trust_artist",
                                   "displayName":"Trust Artist",
                                   "category":"Music",
                                   "city":"Bengaluru",

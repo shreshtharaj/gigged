@@ -13,6 +13,7 @@ import java.util.UUID;
 
 public interface ArtistProfileRepository extends JpaRepository<ArtistProfile, UUID>, JpaSpecificationExecutor<ArtistProfile> {
     Optional<ArtistProfile> findByOwnerId(UUID ownerId);
+    Optional<ArtistProfile> findByUsernameIgnoreCase(String username);
     List<ArtistProfile> findByOwnerIdIn(Collection<UUID> ownerIds);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

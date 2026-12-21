@@ -4,6 +4,7 @@ import { getMyArtistProfile, saveMyArtistProfile } from '../artistApi.js'
 import IndianCityDatalist from '../../../shared/components/IndianCityDatalist.jsx'
 
 const emptyProfile = {
+  username: '',
   displayName: '',
   category: '',
   city: '',
@@ -81,7 +82,8 @@ export default function ArtistProfileEditor({
 
   function updateField(event) {
     const { name, value, checked, type } = event.target
-    setForm((current) => ({ ...current, [name]: type === 'checkbox' ? checked : value }))
+    const updatedValue = type === 'checkbox' ? checked : name === 'username' ? value.toLowerCase() : value
+    setForm((current) => ({ ...current, [name]: updatedValue }))
     setError('')
     setNotice('')
   }
@@ -114,6 +116,7 @@ export default function ArtistProfileEditor({
     setNotice('')
     try {
       const result = await generateArtistBio(accessToken, {
+        username: form.username,
         displayName: form.displayName,
         category: form.category,
         city: form.city,
@@ -142,6 +145,7 @@ export default function ArtistProfileEditor({
     }
 
     const payload = {
+      username: form.username,
       displayName: form.displayName,
       category: form.category,
       city: form.city,
@@ -195,6 +199,21 @@ export default function ArtistProfileEditor({
           <label className="artist-field">
             <span>Artist or act name</span>
             <input name="displayName" value={form.displayName} onChange={updateField} required maxLength={100} />
+          </label>
+          <label className="artist-field">
+            <span>Username</span>
+            <input
+              name="username"
+              value={form.username}
+              onChange={updateField}
+              required
+              minLength={3}
+              maxLength={30}
+              pattern="[A-Za-z0-9][A-Za-z0-9._]{1,28}[A-Za-z0-9]"
+              autoComplete="off"
+              placeholder="your_username"
+            />
+            <small className="form-footnote">Your public handle, shown as @{form.username || 'username'} and searchable in the artist catalogue.</small>
           </label>
           <label className="artist-field">
             <span>Primary category</span>

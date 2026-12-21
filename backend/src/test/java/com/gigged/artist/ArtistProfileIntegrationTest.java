@@ -81,6 +81,12 @@ class ArtistProfileIntegrationTest extends IsolatedPostgresIntegrationTest {
                 .andExpect(jsonPath("$.totalElements", is(2)))
                 .andExpect(jsonPath("$.content[0].email").doesNotExist());
 
+        mockMvc.perform(get("/api/artists").param("city", city).param("username", "OPTED"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements", is(1)))
+                .andExpect(jsonPath("$.content[0].displayName", is("Opted In")))
+                .andExpect(jsonPath("$.content[0].username", is("opted_in")));
+
         mockMvc.perform(get("/api/artists")
                         .param("city", city)
                         .param("collaboratorsOnly", "true")
@@ -112,6 +118,21 @@ class ArtistProfileIntegrationTest extends IsolatedPostgresIntegrationTest {
                 .andExpect(jsonPath("$.displayName", is("Owner Artist")));
     }
 
+    @Test
+    void artistUsernamesAreUniqueRegardlessOfCase() throws Exception {
+        String city = "Handles-" + UUID.randomUUID().toString().substring(0, 8);
+        String firstToken = register("ARTIST");
+        String secondToken = register("ARTIST");
+        createProfile(firstToken, profileJson("First Artist", "shared_handle", city, true));
+
+        mockMvc.perform(put("/api/artists/me/profile")
+                        .header("Authorization", "Bearer " + secondToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(profileJson("Second Artist", "SHARED_HANDLE", city, true)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code", is("USERNAME_TAKEN")));
+    }
+
     private String register(String role) throws Exception {
         String email = "%s-%s@example.com".formatted(role.toLowerCase(), UUID.randomUUID());
         MvcResult result = mockMvc.perform(post("/api/auth/register")
@@ -134,8 +155,14 @@ class ArtistProfileIntegrationTest extends IsolatedPostgresIntegrationTest {
     }
 
     private String profileJson(String displayName, String city, boolean openToCollaboration) {
+        String username = displayName.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9._]+", "_");
+        return profileJson(displayName, username, city, openToCollaboration);
+    }
+
+    private String profileJson(String displayName, String username, String city, boolean openToCollaboration) {
         return """
                 {
+                  "username":"%s",
                   "displayName":"%s",
                   "category":"Music",
                   "city":"%s",
@@ -152,6 +179,6 @@ class ArtistProfileIntegrationTest extends IsolatedPostgresIntegrationTest {
                   "travelRadiusKm":35,
                   "collaborationNote":"Looking for a guitarist."
                 }
-                """.formatted(displayName, city, openToCollaboration, city);
+                """.formatted(username, displayName, city, openToCollaboration, city);
     }
 }

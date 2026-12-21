@@ -221,6 +221,7 @@ class GigIntegrationTest extends IsolatedPostgresIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
+                          "username":"gig_applicant",
                                   "displayName":"Gig Applicant",
                                   "category":"Music",
                                   "city":"Bengaluru",

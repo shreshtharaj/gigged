@@ -37,6 +37,9 @@ public class ArtistProfile {
     @Column(nullable = false, length = 100)
     private String displayName;
 
+    @Column(nullable = false, length = 30)
+    private String username;
+
     @Column(nullable = false, length = 80)
     private String category;
 
@@ -126,6 +129,7 @@ public class ArtistProfile {
     }
 
     public void updateDetails(
+            String username,
             String displayName,
             String category,
             String city,
@@ -142,6 +146,7 @@ public class ArtistProfile {
             Integer travelRadiusKm,
             String collaborationNote
     ) {
+        this.username = username;
         this.displayName = displayName;
         this.category = category;
         this.city = city;
@@ -161,6 +166,7 @@ public class ArtistProfile {
 
     public UUID getId() { return id; }
     public UserAccount getOwner() { return owner; }
+    public String getUsername() { return username; }
     public String getDisplayName() { return displayName; }
     public String getCategory() { return category; }
     public String getCity() { return city; }

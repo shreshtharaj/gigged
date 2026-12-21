@@ -24,6 +24,7 @@ export default function ArtistWorkspace({
   session,
   busy,
   onSignOut,
+  onProfileSetupComplete = () => {},
   initialGigId = null,
   onApplicationIntentHandled = () => {},
 }) {
@@ -61,6 +62,31 @@ export default function ArtistWorkspace({
     setView('messages')
   }
 
+  if (session.requiresArtistProfileSetup) {
+    return (
+      <main className="artist-workspace-shell">
+        <WorkspaceHeader session={session} onSignOut={onSignOut} busy={busy} />
+        <div className="workspace-content">
+          <section className="artist-profile-setup" aria-labelledby="profile-setup-title">
+            <p className="eyebrow">FINISH SETTING UP</p>
+            <h1 id="profile-setup-title">Create your artist profile</h1>
+            <p className="workspace-intro">Save your profile to continue to the feed.</p>
+            <ArtistProfileEditor
+              accessToken={session.accessToken}
+              pendingApplicationGigId={applicationGigId}
+              onProfileLoaded={handleProfileLoaded}
+              onProfileSaved={() => {
+                onProfileSetupComplete()
+                if (applicationGigId) setView('gigs')
+                else setView('feed')
+              }}
+            />
+          </section>
+        </div>
+      </main>
+    )
+  }
+
   return (
     <main className="artist-workspace-shell">
       <WorkspaceHeader
@@ -82,7 +108,6 @@ export default function ArtistWorkspace({
         {view === 'collaborators' && (
           <ArtistDirectory
             session={session}
-            initialCollaboratorsOnly
             onOpenConversation={openConversation}
           />
         )}

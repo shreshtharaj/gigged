@@ -39,8 +39,15 @@ public class ArtistProfileService {
         List<String> sampleLinks = normalizeLinks(request.sampleLinks());
         ArtistProfile profile = profileRepository.findByOwnerId(owner.getId())
                 .orElseGet(() -> new ArtistProfile(owner));
+        String username = request.username().trim().toLowerCase(Locale.ROOT);
+        profileRepository.findByUsernameIgnoreCase(username)
+                .filter(existing -> !existing.getId().equals(profile.getId()))
+                .ifPresent(existing -> {
+                    throw new ApiException(HttpStatus.CONFLICT, "USERNAME_TAKEN", "That username is already in use.");
+                });
 
         profile.updateDetails(
+                username,
                 request.displayName().trim(),
                 request.category().trim(),
                 request.city().trim(),
@@ -82,6 +89,7 @@ public class ArtistProfileService {
                     criteriaBuilder.isTrue(root.get("openToCollaboration")));
         }
         specification = specification
+                .and(contains("username", filters.username()))
                 .and(contains("category", filters.category()))
                 .and(contains("city", filters.city()))
                 .and(priceAtLeast(filters.minPricePaise()))
@@ -205,6 +213,7 @@ public class ArtistProfileService {
         boolean showCollaboration = profile.isOpenToCollaboration();
         return new ArtistDtos.ProfileResponse(
                 profile.getId(),
+                profile.getUsername(),
                 profile.getDisplayName(),
                 profile.getOwner().getProfileImageUrl(),
                 profile.getCategory(),

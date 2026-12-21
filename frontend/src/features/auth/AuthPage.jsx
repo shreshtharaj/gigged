@@ -12,7 +12,7 @@ import useAuth from './useAuth.js'
 import './auth.css'
 
 export default function AuthPage() {
-  const { session, busy, notice, sessionExpired, authenticate, signOut } = useAuth()
+  const { session, busy, notice, sessionExpired, authenticate, signOut, completeArtistProfileSetup } = useAuth()
   const [showDirectory, setShowDirectory] = useState(false)
   const [showGigs, setShowGigs] = useState(false)
   const [showLanding, setShowLanding] = useState(true)
@@ -67,6 +67,7 @@ export default function AuthPage() {
         session={session}
         busy={busy}
         onSignOut={handleSignOut}
+        onProfileSetupComplete={completeArtistProfileSetup}
         initialGigId={pendingApplicationGigId}
         onApplicationIntentHandled={() => setPendingApplicationGigId(null)}
       />
