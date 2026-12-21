@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { createFeedPost, deleteFeedPost, followUser, getFeed, getFollowSummary, unfollowUser } from './feedApi.js'
+import { addFeedComment, createFeedPost, deleteFeedPost, followUser, getFeed, getFeedComments, getFollowSummary, recordFeedShare, toggleFeedLike, unfollowUser } from './feedApi.js'
 import FollowListDialog from './FollowListDialog.jsx'
 import './feed.css'
 
@@ -80,6 +80,10 @@ export default function FeedWorkspace({ session, onExplore = () => {} }) {
   const [pendingFollowId, setPendingFollowId] = useState(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [likedPosts, setLikedPosts] = useState(() => new Set())
+  const [commentPostId, setCommentPostId] = useState(null)
+  const [commentText, setCommentText] = useState('')
+  const [comments, setComments] = useState({})
 
   useEffect(() => {
     let active = true
@@ -97,6 +101,13 @@ export default function FeedWorkspace({ session, onExplore = () => {} }) {
       .then((result) => {
         if (!active) return
         setPosts(result.content)
+        setLikedPosts((current) => {
+          const next = new Set(current)
+          result.content.forEach((post) => {
+            if (post.likedByMe) next.add(post.id)
+          })
+          return next
+        })
         setPageInfo(result)
       })
       .catch((requestError) => { if (active) setError(requestError.message) })
@@ -177,6 +188,74 @@ export default function FeedWorkspace({ session, onExplore = () => {} }) {
     }
   }
 
+  async function toggleLike(postId) {
+    try {
+      const result = await toggleFeedLike(session.accessToken, postId)
+      setLikedPosts((current) => {
+        const next = new Set(current)
+        if (result.liked) next.add(postId)
+        else next.delete(postId)
+        return next
+      })
+      setPosts((current) => current.map((post) => post.id === postId
+        ? { ...post, likeCount: result.likeCount, likedByMe: result.liked }
+        : post))
+    } catch (requestError) {
+      setError(requestError.message)
+    }
+  }
+
+  async function submitComment(event, postId) {
+    event.preventDefault()
+    const text = commentText.trim()
+    if (!text) return
+    try {
+      const comment = await addFeedComment(session.accessToken, postId, text)
+      setComments((current) => ({
+        ...current,
+        [postId]: [...(current[postId] || []), comment],
+      }))
+      setPosts((current) => current.map((post) => post.id === postId
+        ? { ...post, commentCount: (post.commentCount || 0) + 1 }
+        : post))
+      setCommentText('')
+    } catch (requestError) {
+      setError(requestError.message)
+    }
+  }
+
+  async function openComments(postId) {
+    const nextPostId = commentPostId === postId ? null : postId
+    setCommentPostId(nextPostId)
+    setCommentText('')
+    if (!nextPostId || comments[nextPostId]) return
+    try {
+      const result = await getFeedComments(session.accessToken, nextPostId)
+      setComments((current) => ({ ...current, [nextPostId]: result.content }))
+    } catch (requestError) {
+      setError(requestError.message)
+    }
+  }
+
+  async function sharePost(post) {
+    const shareData = {
+      title: 'Gigged post',
+      text: post.content || `Post by ${post.authorName}`,
+      url: window.location.href,
+    }
+    try {
+      if (navigator.share) await navigator.share(shareData)
+      else if (navigator.clipboard) await navigator.clipboard.writeText(`${shareData.text}\n${shareData.url}`)
+      const result = await recordFeedShare(session.accessToken, post.id)
+      setPosts((current) => current.map((item) => item.id === post.id
+        ? { ...item, shareCount: result.shareCount }
+        : item))
+      setNotice(navigator.share ? 'Post shared.' : 'Post link copied.')
+    } catch (requestError) {
+      if (requestError.name !== 'AbortError') setError('Could not share this post.')
+    }
+  }
+
   async function removePost(post) {
     setError('')
     try {
@@ -190,14 +269,7 @@ export default function FeedWorkspace({ session, onExplore = () => {} }) {
 
   return (
     <section className="feed-workspace" aria-labelledby="feed-heading">
-      <header className="workspace-heading-row">
-        <div>
-          <p className="eyebrow">THE GIGGED COMMUNITY</p>
-          <h1 id="feed-heading">The feed</h1>
-        </div>
-        <span className="role-tag">VISIBLE TO ALL MEMBERS</span>
-      </header>
-      <p className="workspace-intro">Share your work, discover artists and events, and follow people you want to keep up with.</p>
+      <h1 id="feed-heading" className="visually-hidden">Gigged feed</h1>
 
       <div className="feed-community-bar">
         <div className="feed-current-member">
@@ -376,8 +448,41 @@ export default function FeedWorkspace({ session, onExplore = () => {} }) {
                   : <img className="feed-post-media" src={post.mediaUrl} alt={`Media shared by ${post.authorName}`} loading="lazy" />
               )}
               <footer className="feed-post-actions">
-                <span>{post.authorRole === 'HOST' ? 'Open to connecting with artists' : 'Shared with the Gigged community'}</span>
+                <div className="feed-post-social-actions">
+                  <button type="button" className={likedPosts.has(post.id) ? 'liked' : ''} onClick={() => toggleLike(post.id)}>
+                    <span aria-hidden="true">{likedPosts.has(post.id) ? '♥' : '♡'}</span>
+                    <span>{likedPosts.has(post.id) ? 'Liked' : 'Like'}{post.likeCount ? ` ${post.likeCount}` : ''}</span>
+                  </button>
+                  <button type="button" onClick={() => openComments(post.id)}>
+                    <span aria-hidden="true">◯</span>
+                    <span>Comment{post.commentCount ? ` ${post.commentCount}` : ''}</span>
+                  </button>
+                  <button type="button" onClick={() => sharePost(post)}>
+                    <span aria-hidden="true">↗</span>
+                    <span>Share{post.shareCount ? ` ${post.shareCount}` : ''}</span>
+                  </button>
+                </div>
               </footer>
+              {commentPostId === post.id && (
+                <div className="feed-comments">
+                  {(comments[post.id] || []).map((comment) => (
+                    <div className="feed-comment" key={comment.id}>
+                      <strong>{comment.authorName || comment.author}</strong>
+                      <span>{comment.content || comment.text}</span>
+                    </div>
+                  ))}
+                  <form onSubmit={(event) => submitComment(event, post.id)}>
+                    <input
+                      value={commentText}
+                      onChange={(event) => setCommentText(event.target.value)}
+                      maxLength={500}
+                      placeholder="Write a comment..."
+                      aria-label="Comment"
+                    />
+                    <button type="submit" disabled={!commentText.trim()}>Post</button>
+                  </form>
+                </div>
+              )}
             </article>
           ))}
         </div>

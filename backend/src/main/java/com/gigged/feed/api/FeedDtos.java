@@ -32,8 +32,32 @@ public final class FeedDtos {
             String mediaUrl,
             String mediaType,
             boolean following,
+            long likeCount,
+            long commentCount,
+            long shareCount,
+            boolean likedByMe,
             Instant createdAt
     ) {
+    }
+
+    public record AddCommentRequest(
+            @NotNull @Size(min = 1, max = 500) String content
+    ) {
+    }
+
+    public record CommentResponse(
+            UUID id,
+            UUID authorId,
+            String authorName,
+            String content,
+            Instant createdAt
+    ) {
+    }
+
+    public record LikeResponse(boolean liked, long likeCount) {
+    }
+
+    public record ShareResponse(long shareCount) {
     }
 
     public record FollowResponse(UUID userId, boolean following) {

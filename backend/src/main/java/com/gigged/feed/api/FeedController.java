@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
@@ -52,6 +53,39 @@ public class FeedController {
     @DeleteMapping("/feed/posts/{postId}")
     public void deletePost(@AuthenticationPrincipal UserAccount user, @PathVariable UUID postId) {
         feedService.delete(postId, user);
+    }
+
+    @PostMapping("/feed/posts/{postId}/like")
+    public FeedDtos.LikeResponse toggleLike(@AuthenticationPrincipal UserAccount user, @PathVariable UUID postId) {
+        return feedService.toggleLike(postId, user);
+    }
+
+    @DeleteMapping("/feed/posts/{postId}/like")
+    public FeedDtos.LikeResponse unlike(@AuthenticationPrincipal UserAccount user, @PathVariable UUID postId) {
+        return feedService.toggleLike(postId, user);
+    }
+
+    @GetMapping("/feed/posts/{postId}/comments")
+    public PageResponse<FeedDtos.CommentResponse> comments(
+            @PathVariable UUID postId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        return feedService.comments(postId, page, size);
+    }
+
+    @PostMapping("/feed/posts/{postId}/comments")
+    public FeedDtos.CommentResponse addComment(
+            @AuthenticationPrincipal UserAccount user,
+            @PathVariable UUID postId,
+            @Valid @RequestBody FeedDtos.AddCommentRequest request
+    ) {
+        return feedService.addComment(postId, user, request);
+    }
+
+    @PostMapping("/feed/posts/{postId}/share")
+    public FeedDtos.ShareResponse share(@AuthenticationPrincipal UserAccount user, @PathVariable UUID postId) {
+        return feedService.recordShare(postId, user);
     }
 
     @PostMapping("/follows/{userId}")

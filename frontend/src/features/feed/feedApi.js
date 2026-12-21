@@ -4,11 +4,11 @@ function authorization(accessToken) {
   return { Authorization: `Bearer ${accessToken}` }
 }
 
-export function getFeed(accessToken, { followingOnly = false, page = 0 } = {}) {
+export function getFeed(accessToken, { followingOnly = false, page = 0, size = 20 } = {}) {
   const params = new URLSearchParams({
     followingOnly: String(followingOnly),
     page: String(page),
-    size: '20',
+    size: String(size),
   })
   return apiRequest(`/api/feed/posts?${params}`, { headers: authorization(accessToken) })
 }
@@ -56,4 +56,32 @@ export function getFollowList(accessToken, direction, page = 0) {
     size: '30',
   })
   return apiRequest(`/api/follows?${params}`, { headers: authorization(accessToken) })
+}
+
+export function toggleFeedLike(accessToken, postId) {
+  return apiRequest(`/api/feed/posts/${postId}/like`, {
+    method: 'POST',
+    headers: authorization(accessToken),
+  })
+}
+
+export function getFeedComments(accessToken, postId, page = 0) {
+  return apiRequest(`/api/feed/posts/${postId}/comments?page=${page}&size=20`, {
+    headers: authorization(accessToken),
+  })
+}
+
+export function addFeedComment(accessToken, postId, content) {
+  return apiRequest(`/api/feed/posts/${postId}/comments`, {
+    method: 'POST',
+    headers: { ...authorization(accessToken), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ content }),
+  })
+}
+
+export function recordFeedShare(accessToken, postId) {
+  return apiRequest(`/api/feed/posts/${postId}/share`, {
+    method: 'POST',
+    headers: authorization(accessToken),
+  })
 }

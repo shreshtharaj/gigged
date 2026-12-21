@@ -199,7 +199,18 @@ export default function ArtistProfileEditor({
           <label className="artist-field">
             <span>Primary category</span>
             <input name="category" list="profile-category-suggestions" value={form.category} onChange={updateField} required maxLength={80} placeholder="Choose or enter a category" />
-            <datalist id="profile-category-suggestions"><option value="Music" /><option value="Dance" /><option value="DJ" /><option value="Comedy" /></datalist>
+            <datalist id="profile-category-suggestions">
+              <option value="Music" />
+              <option value="Dance" />
+              <option value="DJ" />
+              <option value="Comedy" />
+              <option value="Theatre" />
+              <option value="Photography" />
+              <option value="Videography" />
+              <option value="Visual arts" />
+              <option value="Content creation" />
+              <option value="Event production" />
+            </datalist>
           </label>
           <label className="artist-field">
             <span>City</span>
@@ -228,17 +239,34 @@ export default function ArtistProfileEditor({
           <label className="artist-field">
             <span>Genres or specialties</span>
             <input name="genres" list="profile-genre-suggestions" value={form.genres} onChange={updateField} placeholder="Choose suggestions or add your own" />
-            <datalist id="profile-genre-suggestions"><option value="Acoustic" /><option value="Classical" /><option value="Electronic" /><option value="Jazz" /><option value="Pop" /></datalist>
+            <datalist id="profile-genre-suggestions">
+              <option value="Acoustic" /><option value="Classical" /><option value="Western" /><option value="Indian classical" />
+              <option value="Carnatic" /><option value="Hindustani" /><option value="Folk" /><option value="Bollywood" />
+              <option value="Electronic" /><option value="Jazz" /><option value="Pop" /><option value="Rock" /><option value="Hip-hop" />
+              <option value="Contemporary" /><option value="Bharatanatyam" /><option value="Kathak" /><option value="Kuchipudi" />
+              <option value="Hip-hop dance" /><option value="Salsa" /><option value="Ballroom" /><option value="Street dance" />
+              <option value="Wedding" /><option value="Portrait" /><option value="Commercial" /><option value="Editorial" />
+              <option value="Music video" /><option value="Drone" /><option value="Cinematic" /><option value="Live event" />
+            </datalist>
             <div className="suggestion-row" aria-label="Popular genres">
-              {['Acoustic', 'Classical', 'Jazz', 'Pop'].map((value) => <button type="button" key={value} onClick={() => addListValue('genres', value)}>+ {value}</button>)}
+              {['Acoustic', 'Classical', 'Jazz', 'Hip-hop', 'Bharatanatyam', 'Wedding photography'].map((value) => <button type="button" key={value} onClick={() => addListValue('genres', value)}>+ {value}</button>)}
             </div>
           </label>
           <label className="artist-field">
             <span>Instruments or performance roles</span>
             <input name="instruments" list="profile-instrument-suggestions" value={form.instruments} onChange={updateField} placeholder="Choose suggestions or add your own" />
-            <datalist id="profile-instrument-suggestions"><option value="Vocals" /><option value="Guitar" /><option value="Keyboard" /><option value="Percussion" /><option value="Violin" /></datalist>
+            <datalist id="profile-instrument-suggestions">
+              <option value="Vocals" /><option value="Lead vocals" /><option value="Backing vocals" />
+              <option value="Guitar" /><option value="Bass guitar" /><option value="Keyboard" /><option value="Piano" />
+              <option value="Drums" /><option value="Percussion" /><option value="Tabla" /><option value="Dhol" />
+              <option value="Violin" /><option value="Viola" /><option value="Cello" /><option value="Saxophone" />
+              <option value="Trumpet" /><option value="Flute" /><option value="Sitar" /><option value="Sarod" />
+              <option value="DJ" /><option value="Beatbox" /><option value="Photographer" /><option value="Videographer" />
+              <option value="Drone operator" /><option value="Solo dancer" /><option value="Duo" /><option value="Dance group" />
+              <option value="Choreographer" /><option value="Lighting" /><option value="Sound engineer" />
+            </datalist>
             <div className="suggestion-row" aria-label="Popular instruments and roles">
-              {['Vocals', 'Guitar', 'Keyboard', 'Percussion'].map((value) => <button type="button" key={value} onClick={() => addListValue('instruments', value)}>+ {value}</button>)}
+              {['Vocals', 'Guitar', 'Keyboard', 'Percussion', 'Photographer', 'Videographer', 'Solo dancer', 'Dance group'].map((value) => <button type="button" key={value} onClick={() => addListValue('instruments', value)}>+ {value}</button>)}
             </div>
           </label>
           <label className="artist-field artist-field-wide">
@@ -262,9 +290,16 @@ export default function ArtistProfileEditor({
             <label className="artist-field">
               <span>Roles or instruments sought</span>
               <input name="rolesSeeking" list="profile-role-suggestions" value={form.rolesSeeking} onChange={updateField} placeholder="Choose suggestions or add your own" />
-              <datalist id="profile-role-suggestions"><option value="Vocalist" /><option value="Guitarist" /><option value="Drummer" /><option value="Keyboardist" /></datalist>
+              <datalist id="profile-role-suggestions">
+                <option value="Vocalist" /><option value="Guitarist" /><option value="Drummer" /><option value="Keyboardist" />
+                <option value="Percussionist" /><option value="Tabla player" /><option value="Violinist" /><option value="DJ" />
+                <option value="Solo dancer" /><option value="Dance duo" /><option value="Dance group" /><option value="Choreographer" />
+                <option value="Photographer" /><option value="Wedding photographer" /><option value="Videographer" />
+                <option value="Cinematographer" /><option value="Drone operator" /><option value="Editor" />
+                <option value="Sound engineer" /><option value="Lighting designer" /><option value="Event manager" />
+              </datalist>
               <div className="suggestion-row" aria-label="Popular roles sought">
-                {['Vocalist', 'Guitarist', 'Drummer', 'Keyboardist'].map((value) => <button type="button" key={value} onClick={() => addListValue('rolesSeeking', value)}>+ {value}</button>)}
+                {['Vocalist', 'Guitarist', 'Photographer', 'Videographer', 'Choreographer', 'Dance group'].map((value) => <button type="button" key={value} onClick={() => addListValue('rolesSeeking', value)}>+ {value}</button>)}
               </div>
             </label>
             <label className="artist-field">

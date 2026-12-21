@@ -6,8 +6,14 @@ import com.gigged.common.api.PageResponse;
 import com.gigged.common.error.ApiException;
 import com.gigged.feed.api.FeedDtos;
 import com.gigged.feed.model.FeedPost;
+import com.gigged.feed.model.FeedPostComment;
+import com.gigged.feed.model.FeedPostLike;
+import com.gigged.feed.model.FeedPostShare;
 import com.gigged.feed.model.FeedPostType;
 import com.gigged.feed.repository.FeedPostRepository;
+import com.gigged.feed.repository.FeedPostLikeRepository;
+import com.gigged.feed.repository.FeedPostCommentRepository;
+import com.gigged.feed.repository.FeedPostShareRepository;
 import com.gigged.feed.repository.UserFollowRepository;
 import com.gigged.identity.model.Role;
 import com.gigged.identity.model.UserAccount;
@@ -35,17 +41,26 @@ public class FeedService {
     private final UserFollowRepository followRepository;
     private final ArtistProfileRepository profileRepository;
     private final FeedMediaStorageService mediaStorageService;
+    private final FeedPostLikeRepository likeRepository;
+    private final FeedPostCommentRepository commentRepository;
+    private final FeedPostShareRepository shareRepository;
 
     public FeedService(
             FeedPostRepository postRepository,
             UserFollowRepository followRepository,
             ArtistProfileRepository profileRepository,
-            FeedMediaStorageService mediaStorageService
+            FeedMediaStorageService mediaStorageService,
+            FeedPostLikeRepository likeRepository,
+            FeedPostCommentRepository commentRepository,
+            FeedPostShareRepository shareRepository
     ) {
         this.postRepository = postRepository;
         this.followRepository = followRepository;
         this.profileRepository = profileRepository;
         this.mediaStorageService = mediaStorageService;
+        this.likeRepository = likeRepository;
+        this.commentRepository = commentRepository;
+        this.shareRepository = shareRepository;
     }
 
     @Transactional(readOnly = true)
@@ -59,7 +74,7 @@ public class FeedService {
         Page<FeedPost> posts;
         if (followingOnly) {
             if (followedIds.isEmpty()) {
-                return PageResponse.from(Page.<FeedPost>empty(pageable), post -> toResponse(post, false, null));
+                return PageResponse.from(Page.<FeedPost>empty(pageable), post -> toResponse(post, false, null, user.getId()));
             }
             posts = postRepository.findByAuthorIdInOrderByCreatedAtDesc(followedIds, pageable);
         } else {
@@ -76,7 +91,8 @@ public class FeedService {
         return PageResponse.from(posts, post -> toResponse(
                 post,
                 authorsFollowed.contains(post.getAuthor().getId()),
-                profiles.get(post.getAuthor().getId())
+                profiles.get(post.getAuthor().getId()),
+                user.getId()
         ));
     }
 
@@ -113,7 +129,68 @@ public class FeedService {
             post = postRepository.save(post);
         }
         ArtistProfile profile = profileRepository.findByOwnerId(author.getId()).orElse(null);
-        return toResponse(post, false, profile);
+        return toResponse(post, false, profile, author.getId());
+    }
+
+    @Transactional
+    public FeedDtos.LikeResponse toggleLike(UUID postId, UserAccount user) {
+        requireMember(user);
+        FeedPost post = postRepository.findById(postId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "POST_NOT_FOUND", "Feed post was not found."));
+        boolean liked = likeRepository.existsByPostIdAndUserId(postId, user.getId());
+        if (liked) {
+            likeRepository.deleteByPostIdAndUserId(postId, user.getId());
+        } else {
+            likeRepository.save(new FeedPostLike(post, user));
+        }
+        boolean nextLiked = !liked;
+        return new FeedDtos.LikeResponse(nextLiked, likeRepository.countByPostId(postId));
+    }
+
+    @Transactional
+    public FeedDtos.CommentResponse addComment(UUID postId, UserAccount user, FeedDtos.AddCommentRequest request) {
+        requireMember(user);
+        FeedPost post = postRepository.findById(postId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "POST_NOT_FOUND", "Feed post was not found."));
+        String content = request.content().trim();
+        if (content.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "COMMENT_REQUIRED", "Comment cannot be empty.");
+        }
+        FeedPostComment comment = commentRepository.save(new FeedPostComment(post, user, content));
+        ArtistProfile profile = profileRepository.findByOwnerId(user.getId()).orElse(null);
+        return new FeedDtos.CommentResponse(
+                comment.getId(),
+                user.getId(),
+                profile == null ? user.getName() : profile.getDisplayName(),
+                comment.getContent(),
+                comment.getCreatedAt()
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<FeedDtos.CommentResponse> comments(UUID postId, int page, int size) {
+        if (!postRepository.existsById(postId)) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "POST_NOT_FOUND", "Feed post was not found.");
+        }
+        Pageable pageable = PageRequest.of(Math.max(0, page), Math.min(Math.max(size, 1), 100),
+                Sort.by(Sort.Direction.ASC, "createdAt"));
+        Page<FeedPostComment> comments = commentRepository.findByPostIdOrderByCreatedAtAsc(postId, pageable);
+        return PageResponse.from(comments, comment -> new FeedDtos.CommentResponse(
+                comment.getId(),
+                comment.getAuthor().getId(),
+                comment.getAuthor().getName(),
+                comment.getContent(),
+                comment.getCreatedAt()
+        ));
+    }
+
+    @Transactional
+    public FeedDtos.ShareResponse recordShare(UUID postId, UserAccount user) {
+        requireMember(user);
+        FeedPost post = postRepository.findById(postId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "POST_NOT_FOUND", "Feed post was not found."));
+        shareRepository.save(new FeedPostShare(post, user));
+        return new FeedDtos.ShareResponse(shareRepository.countByPostId(postId));
     }
 
     @Transactional
@@ -137,7 +214,7 @@ public class FeedService {
                 .collect(Collectors.toMap(profile -> profile.getOwner().getId(), Function.identity()));
     }
 
-    private static FeedDtos.PostResponse toResponse(FeedPost post, boolean following, ArtistProfile profile) {
+    private FeedDtos.PostResponse toResponse(FeedPost post, boolean following, ArtistProfile profile, UUID currentUserId) {
         return new FeedDtos.PostResponse(
                 post.getId(),
                 post.getAuthor().getId(),
@@ -150,6 +227,10 @@ public class FeedService {
                 post.getMediaUrl(),
                 post.getMediaType(),
                 following,
+                likeRepository.countByPostId(post.getId()),
+                commentRepository.countByPostId(post.getId()),
+                shareRepository.countByPostId(post.getId()),
+                likeRepository.existsByPostIdAndUserId(post.getId(), currentUserId),
                 post.getCreatedAt()
         );
     }

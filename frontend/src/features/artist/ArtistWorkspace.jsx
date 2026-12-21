@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import WorkspaceHeader from '../../shared/components/WorkspaceHeader.jsx'
+import ProfileAvatar from '../../shared/components/ProfileAvatar.jsx'
 import ArtistDirectory from './components/ArtistDirectory.jsx'
 import ArtistProfileEditor from './components/ArtistProfileEditor.jsx'
 import ExploreWorkspace from './ExploreWorkspace.jsx'
@@ -8,17 +9,15 @@ import ArtistApplications from '../gig/ArtistApplications.jsx'
 import ArtistBookings from '../booking/ArtistBookings.jsx'
 import MessageCenter from '../messaging/MessageCenter.jsx'
 import FeedWorkspace from '../feed/FeedWorkspace.jsx'
+import { getFeed, getFollowSummary } from '../feed/feedApi.js'
 import './artist.css'
 
-const views = [
-  ['profile', 'My profile'],
-  ['collaborators', 'Find collaborators'],
-  ['messages', 'Messages'],
-  ['feed', 'Feed'],
-  ['explore', 'Explore'],
-  ['gigs', 'Open gigs'],
-  ['applications', 'My applications'],
-  ['bookings', 'Bookings'],
+const bottomViews = [
+  ['messages', 'Messages', '▤'],
+  ['gigs', 'Gigs', 'G'],
+  ['collaborators', 'Find collaborators', '⌕'],
+  ['applications', 'Applications', '▱'],
+  ['profile', 'Profile', null],
 ]
 
 export default function ArtistWorkspace({
@@ -28,11 +27,19 @@ export default function ArtistWorkspace({
   initialGigId = null,
   onApplicationIntentHandled = () => {},
 }) {
-  const [view, setView] = useState('profile')
+  const [view, setView] = useState('feed')
   const [selectedConversationId, setSelectedConversationId] = useState(null)
   const [selectedConversationType, setSelectedConversationType] = useState('INQUIRY')
   const [messageSelectionRequest, setMessageSelectionRequest] = useState(0)
   const [applicationGigId, setApplicationGigId] = useState(initialGigId)
+
+  useEffect(() => {
+    function openFeed() {
+      setView('feed')
+    }
+    window.addEventListener('gigged-open-feed', openFeed)
+    return () => window.removeEventListener('gigged-open-feed', openFeed)
+  }, [])
 
   function handleProfileLoaded(exists) {
     if (exists && applicationGigId) setView('gigs')
@@ -62,20 +69,14 @@ export default function ArtistWorkspace({
         busy={busy}
         onOpenArtistProfile={() => setView('profile')}
       />
-      <nav className="workspace-tabs" role="tablist" aria-label="Artist workspace">
-        {views.map(([value, label]) => (
-          <button key={value} type="button" role="tab" aria-selected={view === value} className={view === value ? 'active' : ''} onClick={() => setView(value)}>
-            {label}
-          </button>
-        ))}
-      </nav>
       <div className="workspace-content">
         {view === 'profile' && (
-          <ArtistProfileEditor
-            accessToken={session.accessToken}
-            pendingApplicationGigId={applicationGigId}
+          <ArtistProfileDashboard
+            session={session}
+            applicationGigId={applicationGigId}
             onProfileLoaded={handleProfileLoaded}
             onProfileSaved={handleProfileSaved}
+            onOpenGigs={() => setView('gigs')}
           />
         )}
         {view === 'collaborators' && (
@@ -116,10 +117,120 @@ export default function ArtistWorkspace({
             onOpenMessage={(conversationId) => openConversation(conversationId, 'INQUIRY')}
           />
         )}
-        {view === 'bookings' && (
-          <ArtistBookings accessToken={session.accessToken} />
-        )}
       </div>
+      <nav className="artist-bottom-nav" aria-label="Primary artist navigation">
+        {bottomViews.map(([value, label, icon]) => (
+          <button
+            key={value}
+            type="button"
+            aria-label={label}
+            aria-current={view === value ? 'page' : undefined}
+            className={view === value ? 'active' : ''}
+            onClick={() => setView(value)}
+          >
+            {value === 'profile'
+              ? <ProfileAvatar user={session.user} className="bottom-nav-avatar" />
+              : <span className={`bottom-nav-icon bottom-nav-${value}`} aria-hidden="true">{icon}</span>}
+            <span className="bottom-nav-label">{label}</span>
+          </button>
+        ))}
+      </nav>
     </main>
+  )
+}
+
+function ArtistProfileDashboard({ session, applicationGigId, onProfileLoaded, onProfileSaved, onOpenGigs }) {
+  const [profileTab, setProfileTab] = useState('posts')
+  const [followSummary, setFollowSummary] = useState({ followers: 0, following: 0 })
+  const [posts, setPosts] = useState([])
+  const [loadingPosts, setLoadingPosts] = useState(true)
+  const [profileError, setProfileError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    Promise.all([
+      getFollowSummary(session.accessToken),
+      getFeed(session.accessToken, { followingOnly: false, page: 0, size: 50 }),
+    ]).then(([summary, feed]) => {
+      if (!active) return
+      setFollowSummary(summary)
+      setPosts(feed.content.filter((post) => post.authorId === session.user.id))
+    }).catch((error) => {
+      if (active) setProfileError(error.message)
+    }).finally(() => {
+      if (active) setLoadingPosts(false)
+    })
+    return () => { active = false }
+  }, [session.accessToken, session.user.id])
+
+  if (profileTab === 'edit') {
+    return (
+      <section className="artist-profile-dashboard">
+        <button type="button" className="artist-profile-back" onClick={() => setProfileTab('posts')}>← Back to profile</button>
+        <ArtistProfileEditor
+          accessToken={session.accessToken}
+          pendingApplicationGigId={applicationGigId}
+          onProfileLoaded={onProfileLoaded}
+          onProfileSaved={(saved) => {
+            onProfileSaved(saved)
+            setProfileTab('posts')
+          }}
+        />
+      </section>
+    )
+  }
+
+  return (
+    <section className="artist-profile-dashboard" aria-label="My profile">
+      {profileError && <p className="workspace-error" role="alert">{profileError}</p>}
+      <header className="artist-profile-card">
+        <ProfileAvatar user={session.user} className="artist-profile-avatar-large" />
+        <div className="artist-profile-identity">
+          <h1>{session.user.name}</h1>
+          <p>{session.user.role === 'ARTIST' ? 'Artist' : 'Member'}</p>
+        </div>
+        <div className="artist-profile-social">
+          <button type="button"><strong>{followSummary.followers}</strong><span>Followers</span></button>
+          <button type="button"><strong>{followSummary.following}</strong><span>Following</span></button>
+        </div>
+        <button type="button" className="artist-profile-edit" onClick={() => setProfileTab('edit')}>Edit artist profile</button>
+      </header>
+
+      <div className="artist-profile-tabs" role="tablist" aria-label="Profile sections">
+        <button type="button" role="tab" aria-selected={profileTab === 'posts'} className={profileTab === 'posts' ? 'active' : ''} onClick={() => setProfileTab('posts')}>Posts</button>
+        <button type="button" role="tab" aria-selected={profileTab === 'bookings'} className={profileTab === 'bookings' ? 'active' : ''} onClick={() => setProfileTab('bookings')}>Bookings</button>
+      </div>
+
+      {profileTab === 'posts' && (
+        <div className="artist-profile-posts">
+          {loadingPosts ? <p className="workspace-state">Loading your posts...</p> : posts.length === 0 ? (
+            <div className="artist-profile-empty">
+              <span aria-hidden="true">◎</span>
+              <strong>Your public posts will appear here</strong>
+              <p>Share a performance, rehearsal or collaboration update on the feed.</p>
+              <button type="button" className="primary-button" onClick={() => window.dispatchEvent(new CustomEvent('gigged-open-feed'))}>Go to feed</button>
+            </div>
+          ) : (
+            <div className="artist-profile-post-grid">
+              {posts.map((post) => (
+                <article key={post.id} className="artist-profile-post">
+                  {post.mediaUrl
+                    ? post.mediaType?.startsWith('video/')
+                      ? <video src={post.mediaUrl} controls preload="metadata" />
+                      : <img src={post.mediaUrl} alt={post.content || 'My post'} />
+                    : <div className="artist-profile-text-post">{post.content}</div>}
+                  {post.mediaUrl && post.content && <p>{post.content}</p>}
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      {profileTab === 'bookings' && (
+        <div className="artist-profile-bookings">
+          <ArtistBookings accessToken={session.accessToken} />
+        </div>
+      )}
+    </section>
   )
 }
