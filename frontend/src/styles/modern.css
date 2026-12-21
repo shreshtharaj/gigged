@@ -1037,7 +1037,9 @@ body {
 }
 
 .workspace-success {
+  border-left-color: #43e6d0;
   color: #8af0dc;
+  background: rgb(67 230 208 / 12%);
 }
 
 .mode-switch,
