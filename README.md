@@ -7,17 +7,34 @@ Gigged MVP in progress: Spring Boot API and React client backed by PostgreSQL an
 - Java 21
 - Maven 3.9+
 - Node.js 20+
+- Docker Desktop with Docker Compose (for the local PostgreSQL database)
 
 ## Run the backend
 
 Set a unique local-only database password, then start PostgreSQL and the backend from the repository root:
 
 ```powershell
-$bytes = New-Object byte[] 32
-$rng = [Security.Cryptography.RandomNumberGenerator]::Create()
-$rng.GetBytes($bytes)
-$env:GIGGED_DATABASE_PASSWORD = [Convert]::ToBase64String($bytes)
-$rng.Dispose()
+$dbFile = Join-Path (Get-Location) '.env.properties'
+if (-not (Test-Path -LiteralPath $dbFile)) {
+  $bytes = New-Object byte[] 32
+  $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+  $rng.GetBytes($bytes)
+  $password = [Convert]::ToBase64String($bytes)
+  [System.IO.File]::WriteAllText(
+    $dbFile,
+    "GIGGED_DATABASE_PASSWORD=$password",
+    [Text.Encoding]::ASCII
+  )
+  $password = $null
+  $rng.Dispose()
+}
+$dbEntry = Get-Content -LiteralPath $dbFile |
+  Where-Object { $_ -match '^GIGGED_DATABASE_PASSWORD=' } |
+  Select-Object -First 1
+if (-not $dbEntry) {
+  throw 'GIGGED_DATABASE_PASSWORD was not found in .env.properties.'
+}
+$env:GIGGED_DATABASE_PASSWORD = $dbEntry.Substring('GIGGED_DATABASE_PASSWORD='.Length)
 $jwtKeyPath = Join-Path $env:LOCALAPPDATA 'Gigged\jwt.secret'
 if (-not (Test-Path -LiteralPath $jwtKeyPath)) {
   New-Item -ItemType Directory -Force -Path (Split-Path -Parent $jwtKeyPath) | Out-Null
@@ -34,11 +51,9 @@ $env:JAVA_TOOL_OPTIONS = '-Duser.timezone=UTC'
 mvn spring-boot:run
 ```
 
-The local Compose database uses the `gigged` database and username. Its password is required through `GIGGED_DATABASE_PASSWORD`, and its host port is bound only to `127.0.0.1`. Keep this password local and do not reuse it in deployed environments. An existing PostgreSQL volume keeps its previously initialized password; changing the environment variable alone does not rotate that stored password. Older commits contained a fixed local-only password, which remains in Git history; never reuse it, and rotate any database password if it was used by a database reachable beyond localhost.
+The local Compose database uses the `gigged` database and username. The first run creates a random password in the ignored root `.env.properties` file; later runs load that same value so it stays aligned with the persistent database volume. Keep this file local and do not commit, paste, or reuse its password in deployed environments. On another computer, create a new local database password, or transfer an existing password only through a private password manager/secure channel if you are also restoring the matching database data. An existing PostgreSQL volume keeps its previously initialized password; changing the environment variable alone does not rotate that stored password. Older commits contained a fixed local-only password, which remains in Git history; never reuse it, and rotate any database password if it was used by a database reachable beyond localhost.
 
 The API starts at `http://localhost:8080`. The startup command saves a randomly generated JWT signing key outside the repository in your local Windows application data directory and reuses it on later backend starts. Access tokens still expire after one hour. If the key file is deleted or replaced, existing tokens become invalid. Do not use this local key in a deployed environment; configure a separate secret through the hosting provider.
-
-Do not use a development key in a deployed environment. Configure a separate secret through the hosting provider.
 
 Public registration cannot create admin users. To bootstrap the first local admin, set both variables before starting the backend. The password must be at least 16 characters, is BCrypt-hashed, and is never logged. If the email already belongs to a non-admin account, startup fails instead of changing that account's role.
 
