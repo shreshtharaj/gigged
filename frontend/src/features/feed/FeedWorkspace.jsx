@@ -1,10 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
-import { addFeedComment, createFeedPost, deleteFeedPost, followUser, getFeed, getFeedComments, getFollowSummary, recordFeedShare, toggleFeedLike, unfollowUser } from './feedApi.js'
+import { useEffect, useState } from 'react'
+import { addFeedComment, deleteFeedPost, followUser, getFeed, getFeedComments, recordFeedShare, toggleFeedLike, unfollowUser } from './feedApi.js'
+import FeedStories from './FeedStories.jsx'
 import FollowListDialog from './FollowListDialog.jsx'
 import './feed.css'
-
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024
-const MAX_VIDEO_BYTES = 25 * 1024 * 1024
 
 const sampleArtistPosts = [
   {
@@ -30,23 +28,6 @@ const sampleArtistPosts = [
   },
 ]
 
-function isValidMedia(file) {
-  if (!file) return true
-  if (['image/jpeg', 'image/png'].includes(file.type)) return file.size <= MAX_IMAGE_BYTES
-  if (['video/mp4', 'video/webm'].includes(file.type)) return file.size <= MAX_VIDEO_BYTES
-  return false
-}
-
-function mediaError(file) {
-  if (['image/jpeg', 'image/png'].includes(file.type) && file.size > MAX_IMAGE_BYTES) {
-    return 'Images must be 5 MB or smaller.'
-  }
-  if (['video/mp4', 'video/webm'].includes(file.type) && file.size > MAX_VIDEO_BYTES) {
-    return 'Videos must be 25 MB or smaller.'
-  }
-  return 'Choose a JPEG or PNG image, or an MP4 or WebM video.'
-}
-
 function displayDate(value) {
   if (!value) return ''
   return new Date(`${value}T12:00:00`).toLocaleDateString(undefined, {
@@ -56,27 +37,13 @@ function displayDate(value) {
   })
 }
 
-function localDateValue(date = new Date()) {
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${date.getFullYear()}-${month}-${day}`
-}
-
 export default function FeedWorkspace({ session, onExplore = () => {} }) {
-  const mediaInputRef = useRef(null)
   const [posts, setPosts] = useState([])
   const [pageInfo, setPageInfo] = useState(null)
   const [page, setPage] = useState(0)
   const [followingOnly, setFollowingOnly] = useState(false)
-  const [followSummary, setFollowSummary] = useState({ followers: 0, following: 0 })
   const [followListDirection, setFollowListDirection] = useState(null)
-  const [content, setContent] = useState('')
-  const [type, setType] = useState('UPDATE')
-  const [eventDate, setEventDate] = useState('')
-  const [media, setMedia] = useState(null)
-  const [mediaInputKey, setMediaInputKey] = useState(0)
   const [loading, setLoading] = useState(true)
-  const [busy, setBusy] = useState(false)
   const [pendingFollowId, setPendingFollowId] = useState(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -84,14 +51,6 @@ export default function FeedWorkspace({ session, onExplore = () => {} }) {
   const [commentPostId, setCommentPostId] = useState(null)
   const [commentText, setCommentText] = useState('')
   const [comments, setComments] = useState({})
-
-  useEffect(() => {
-    let active = true
-    getFollowSummary(session.accessToken)
-      .then((summary) => { if (active) setFollowSummary(summary) })
-      .catch((requestError) => { if (active) setError(requestError.message) })
-    return () => { active = false }
-  }, [session.accessToken])
 
   useEffect(() => {
     let active = true
@@ -115,58 +74,6 @@ export default function FeedWorkspace({ session, onExplore = () => {} }) {
     return () => { active = false }
   }, [followingOnly, page, session.accessToken])
 
-  function chooseMedia(event) {
-    const file = event.target.files?.[0] || null
-    setError('')
-    if (file && !isValidMedia(file)) {
-      setMedia(null)
-      setMediaInputKey((current) => current + 1)
-      event.target.value = ''
-      setError(mediaError(file))
-      return
-    }
-    setMedia(file)
-  }
-
-  function removeMedia() {
-    setMedia(null)
-    setMediaInputKey((current) => current + 1)
-  }
-
-  async function submit(event) {
-    event.preventDefault()
-    setError('')
-    setNotice('')
-    setBusy(true)
-    try {
-      const newPost = await createFeedPost(session.accessToken, {
-        content: content.trim(),
-        type,
-        eventDate: type === 'EVENT' ? eventDate : null,
-      }, media)
-      setContent('')
-      setType('UPDATE')
-      setEventDate('')
-      removeMedia()
-      setFollowingOnly(false)
-      setPage(0)
-      if (page === 0 && !followingOnly) {
-        setPosts((current) => [newPost, ...current].slice(0, 20))
-        setPageInfo((current) => {
-          if (!current) return current
-          const totalElements = current.totalElements + 1
-          const totalPages = Math.ceil(totalElements / current.size)
-          return { ...current, totalElements, totalPages, first: true, last: totalPages <= 1 }
-        })
-      }
-      setNotice('Your post is live on the public feed.')
-    } catch (requestError) {
-      setError(requestError.message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
   async function toggleFollow(post) {
     setError('')
     setPendingFollowId(post.authorId)
@@ -174,13 +81,10 @@ export default function FeedWorkspace({ session, onExplore = () => {} }) {
       const result = post.following
         ? await unfollowUser(session.accessToken, post.authorId)
         : await followUser(session.accessToken, post.authorId)
-      setFollowSummary((current) => ({
-        ...current,
-        following: Math.max(0, current.following + (result.following ? 1 : -1)),
-      }))
       setPosts((current) => current.map((item) => item.authorId === result.userId
         ? { ...item, following: result.following }
         : item).filter((item) => !(followingOnly && item.authorId === result.userId && !result.following)))
+      window.dispatchEvent(new Event('gigged:following-changed'))
     } catch (requestError) {
       setError(requestError.message)
     } finally {
@@ -270,94 +174,7 @@ export default function FeedWorkspace({ session, onExplore = () => {} }) {
   return (
     <section className="feed-workspace" aria-labelledby="feed-heading">
       <h1 id="feed-heading" className="visually-hidden">Gigged feed</h1>
-
-      <div className="feed-community-bar">
-        <div className="feed-current-member">
-          <span className="feed-avatar current" aria-hidden="true">
-            {session.user.profileImageUrl
-              ? <img src={session.user.profileImageUrl} alt="" />
-              : session.user.name.slice(0, 1).toUpperCase()}
-          </span>
-          <span><strong>{session.user.name}</strong><small>Keep your community in the loop</small></span>
-        </div>
-        <div className="feed-social-stats" aria-label="Your community">
-          <button type="button" onClick={() => setFollowListDirection('FOLLOWERS')} aria-label={`${followSummary.followers} followers`}>
-            <strong>{followSummary.followers.toLocaleString()}</strong><span>Followers</span>
-          </button>
-          <button type="button" onClick={() => setFollowListDirection('FOLLOWING')} aria-label={`${followSummary.following} following`}>
-            <strong>{followSummary.following.toLocaleString()}</strong><span>Following</span>
-          </button>
-        </div>
-      </div>
-
-      <form className="feed-composer" onSubmit={submit}>
-        <div className="feed-composer-main">
-          <span className="feed-avatar current" aria-hidden="true">
-            {session.user.profileImageUrl
-              ? <img src={session.user.profileImageUrl} alt="" />
-              : session.user.name.slice(0, 1).toUpperCase()}
-          </span>
-          <label className="feed-composer-input">
-            <span className="feed-composer-label">Share something with the community</span>
-            <textarea
-              id="feed-content"
-              value={content}
-              onChange={(event) => setContent(event.target.value)}
-              maxLength={2000}
-              rows={3}
-              required={!media || type === 'EVENT'}
-              placeholder={session.user.role === 'HOST'
-                ? 'Tell artists about your upcoming event, venue, or what you are looking for.'
-                : 'Share a performance, rehearsal, new release, or collaboration update.'}
-            />
-          </label>
-        </div>
-        <div className="feed-composer-options">
-          {session.user.role === 'HOST' && (
-            <label>
-              <span>Post type</span>
-              <select value={type} onChange={(event) => setType(event.target.value)}>
-                <option value="UPDATE">Community update</option>
-                <option value="EVENT">Upcoming event</option>
-              </select>
-            </label>
-          )}
-          {session.user.role === 'HOST' && type === 'EVENT' && (
-            <label>
-              <span>Event date</span>
-              <input type="date" min={localDateValue()} value={eventDate} onChange={(event) => setEventDate(event.target.value)} required />
-            </label>
-          )}
-          <input
-            ref={mediaInputRef}
-            key={mediaInputKey}
-            className="feed-file-input"
-            type="file"
-            accept="image/jpeg,image/png,video/mp4,video/webm"
-            onChange={chooseMedia}
-            aria-label="Choose a photo or video"
-          />
-          <button type="button" className="feed-media-add" onClick={() => mediaInputRef.current?.click()}>
-            <span className="feed-media-plus" aria-hidden="true">+</span>
-            <span>Add photo or video</span>
-          </button>
-          <button
-            type="submit"
-            className="primary-button"
-            disabled={busy || (!content.trim() && !media) || (type === 'EVENT' && (!content.trim() || !eventDate))}
-          >
-            {busy ? 'Sharing...' : 'Share post'}
-          </button>
-        </div>
-        <p className="feed-media-hint">Add a caption or photo/video to share. JPEG/PNG up to 5 MB · MP4/WebM up to 25 MB</p>
-        {media && (
-          <div className="feed-selected-media">
-            <span aria-hidden="true">{media.type.startsWith('video/') ? 'VIDEO' : 'PHOTO'}</span>
-            <span>{media.name}</span>
-            <button type="button" onClick={removeMedia} aria-label="Remove selected media">×</button>
-          </div>
-        )}
-      </form>
+      <FeedStories session={session} />
 
       {error && <p className="workspace-error" role="alert">{error}</p>}
       {notice && <p className="workspace-success" role="status">{notice}</p>}
@@ -410,7 +227,7 @@ export default function FeedWorkspace({ session, onExplore = () => {} }) {
       ) : (
         <div className="feed-post-list">
           {posts.map((post) => (
-            <article key={post.id} className="feed-post">
+            <article key={post.id} className={`feed-post ${post.mediaUrl ? 'has-media' : ''}`}>
               <header className="feed-post-header">
                 <span className="feed-avatar" aria-hidden="true">
                   {post.authorProfileImageUrl
@@ -437,16 +254,18 @@ export default function FeedWorkspace({ session, onExplore = () => {} }) {
                   )}
                 </div>
               </header>
-              <span className={`feed-post-kind ${post.type === 'EVENT' ? 'event' : ''}`}>
-                {post.type === 'EVENT' ? 'Upcoming event' : 'Community update'}
-              </span>
-              {post.content && <p className="feed-post-content">{post.content}</p>}
-              {post.type === 'EVENT' && <p className="feed-event-date">Event date · {displayDate(post.eventDate)}</p>}
               {post.mediaUrl && (
                 post.mediaType?.startsWith('video/')
                   ? <video className="feed-post-media" src={post.mediaUrl} controls preload="metadata">Your browser does not support embedded video.</video>
                   : <img className="feed-post-media" src={post.mediaUrl} alt={`Media shared by ${post.authorName}`} loading="lazy" />
               )}
+              <div className="feed-post-copy">
+                <span className={`feed-post-kind ${post.type === 'EVENT' ? 'event' : ''}`}>
+                  {post.type === 'EVENT' ? 'Upcoming event' : 'Community update'}
+                </span>
+                {post.content && <p className="feed-post-content">{post.content}</p>}
+                {post.type === 'EVENT' && <p className="feed-event-date">Event date · {displayDate(post.eventDate)}</p>}
+              </div>
               <footer className="feed-post-actions">
                 <div className="feed-post-social-actions">
                   <button type="button" className={likedPosts.has(post.id) ? 'liked' : ''} onClick={() => toggleLike(post.id)}>
@@ -500,13 +319,7 @@ export default function FeedWorkspace({ session, onExplore = () => {} }) {
           session={session}
           direction={followListDirection}
           onClose={() => setFollowListDirection(null)}
-          onUpdated={async () => {
-            try {
-              setFollowSummary(await getFollowSummary(session.accessToken))
-            } catch (requestError) {
-              setError(requestError.message)
-            }
-          }}
+          onUpdated={() => window.dispatchEvent(new Event('gigged:following-changed'))}
         />
       )}
     </section>

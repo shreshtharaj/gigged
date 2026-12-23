@@ -1,6 +1,6 @@
 # Gigged
 
-Gigged MVP in progress: Spring Boot API and React client backed by PostgreSQL and Flyway migrations. PostgreSQL is the default and primary database. Current features include accounts, artist profiles and discovery, a unified messages inbox, detailed gig listings and applications, application-derived bookings, a public community feed with local media, follows, reviews, and moderation.
+Gigged MVP in progress: Spring Boot API and React client backed by PostgreSQL and Flyway migrations. PostgreSQL is the default and primary database. Current features include accounts, artist profiles and discovery, a unified messages inbox, detailed gig listings and applications, application-derived bookings, a community feed with local media and 24-hour stories, follows, reviews, and moderation.
 
 ## Prerequisites
 
@@ -54,6 +54,8 @@ mvn spring-boot:run
 The local Compose database uses the `gigged` database and username. The first run creates a random password in the ignored root `.env.properties` file; later runs load that same value so it stays aligned with the persistent database volume. Keep this file local and do not commit, paste, or reuse its password in deployed environments. On another computer, create a new local database password, or transfer an existing password only through a private password manager/secure channel if you are also restoring the matching database data. An existing PostgreSQL volume keeps its previously initialized password; changing the environment variable alone does not rotate that stored password. Older commits contained a fixed local-only password, which remains in Git history; never reuse it, and rotate any database password if it was used by a database reachable beyond localhost.
 
 The API starts at `http://localhost:8080`. The startup command saves a randomly generated JWT signing key outside the repository in your local Windows application data directory and reuses it on later backend starts. Access tokens still expire after one hour. If the key file is deleted or replaced, existing tokens become invalid. Do not use this local key in a deployed environment; configure a separate secret through the hosting provider.
+
+When the backend is launched through the VS Code Java debugger without `GIGGED_JWT_SECRET`, it also creates or reuses this same local key file. This keeps sessions valid across debugger restarts instead of issuing tokens with a new temporary key each time.
 
 Public registration cannot create admin users. To bootstrap the first local admin, set both variables before starting the backend. The password must be at least 16 characters, is BCrypt-hashed, and is never logged. If the email already belongs to a non-admin account, startup fails instead of changing that account's role.
 
@@ -187,9 +189,9 @@ Backups are not active until the Railway variables are configured and the reposi
 
 ## Profile photos and AI bio drafts
 
-Profile photos are limited to JPEG or PNG files up to 5 MB. The backend validates the image, resizes it, stores a normalized JPEG under `GIGGED_MEDIA_DIRECTORY` (default: `backend/uploads` when launched from the backend folder), and serves it from `/media/`.
+Profile photos are limited to JPEG or PNG files up to 5 MB. Before upload, account settings let users reposition and crop a square avatar, zoom, rotate, flip, and adjust brightness. The edited image is exported as a JPEG; the backend validates the image, resizes it, stores a normalized JPEG under `GIGGED_MEDIA_DIRECTORY` (default: `backend/uploads` when launched from the backend folder), and serves it from `/media/`.
 
-Feed images and videos are also stored in `GIGGED_MEDIA_DIRECTORY`. Feed images are normalized to JPEG; uploaded video formats are MP4 and WebM. The directory is ignored by Git. Use persistent storage for this directory in deployments; deleting it removes uploaded profile photos and feed media.
+Feed images and videos are also stored in `GIGGED_MEDIA_DIRECTORY`. Feed images are normalized to JPEG; uploaded video formats are MP4 and WebM. Stories accept the same media types and size limits, are visible to signed-in members, appear in the feed for the author and accounts they follow, and expire after 24 hours. Story media is kept outside the public media directory and served through an authenticated endpoint; its directory defaults to a sibling `story-media` folder and can be set with `GIGGED_STORY_MEDIA_DIRECTORY`. The regular media and story-media directories are ignored by Git. Use persistent storage for both directories in deployments; expired story rows/files are cleaned up periodically.
 
 Gemini bio drafting is optional and disabled until a server-side key is configured. Set `GEMINI_API_KEY` in the same shell or hosting environment as the backend; the key is never sent to or stored in the browser. The default model is `gemini-3.5-flash-lite`; override it with `GEMINI_MODEL`. Configure a usage quota for the key in Google AI Studio/Google Cloud. Drafting sends only the artist name, category, city, genres and performance roles to Google. Artists can edit the returned draft before saving it.
 

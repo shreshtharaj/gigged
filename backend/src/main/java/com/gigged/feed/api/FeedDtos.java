@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 public final class FeedDtos {
@@ -72,6 +73,25 @@ public final class FeedDtos {
             Role role,
             String profileImageUrl,
             boolean following
+    ) {
+    }
+
+    public record StoryGroupResponse(
+            UUID authorId,
+            String authorName,
+            Role authorRole,
+            String authorProfileImageUrl,
+            boolean mine,
+            List<StoryResponse> stories
+    ) {
+    }
+
+    public record StoryResponse(
+            UUID id,
+            String mediaUrl,
+            String mediaType,
+            Instant createdAt,
+            Instant expiresAt
     ) {
     }
 

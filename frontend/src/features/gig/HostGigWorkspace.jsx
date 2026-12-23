@@ -7,8 +7,9 @@ import ExploreWorkspace from '../artist/ExploreWorkspace.jsx'
 import { startApplicationConversation } from '../inquiry/inquiryApi.js'
 import MessageCenter from '../messaging/MessageCenter.jsx'
 import FeedWorkspace from '../feed/FeedWorkspace.jsx'
+import MyFeedProfile from '../feed/MyFeedProfile.jsx'
 import IndianCityDatalist from '../../shared/components/IndianCityDatalist.jsx'
-import WorkspaceHeader from '../../shared/components/WorkspaceHeader.jsx'
+import WorkspaceHeader, { HomeIcon } from '../../shared/components/WorkspaceHeader.jsx'
 import '../artist/artist.css'
 import './gig.css'
 
@@ -60,6 +61,35 @@ export default function HostGigWorkspace({ session, onSignOut }) {
   }
 
   useEffect(() => { loadGigs() }, [])
+
+  useEffect(() => {
+    const homeHistoryState = { giggedWorkspace: true, workspace: 'host', section: 'host-feed' }
+    if (window.history.state?.workspace !== 'host') {
+      window.history.pushState(homeHistoryState, '', window.location.href)
+    }
+    function returnHome(event) {
+      if (event.state?.workspace !== 'host') return
+      if (event.state.section !== 'host-feed') {
+        window.history.replaceState(
+          homeHistoryState,
+          '',
+          `${window.location.pathname}${window.location.search}#host-feed`,
+        )
+      }
+      document.getElementById('host-feed')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+    window.addEventListener('popstate', returnHome)
+    return () => window.removeEventListener('popstate', returnHome)
+  }, [])
+
+  function navigateToSection(id) {
+    window.history.pushState(
+      { giggedWorkspace: true, workspace: 'host', section: id },
+      '',
+      `${window.location.pathname}${window.location.search}#${id}`,
+    )
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
 
   async function loadApplications(gigId) {
     setSelectedGigId(gigId)
@@ -184,7 +214,7 @@ export default function HostGigWorkspace({ session, onSignOut }) {
       const conversation = await startApplicationConversation(session.accessToken, application.id)
       setSelectedConversationId(conversation.id)
       setMessageSelectionRequest((current) => current + 1)
-      document.getElementById('host-messages')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      navigateToSection('host-messages')
     } catch (requestError) {
       setError(requestError.message)
     } finally {
@@ -198,15 +228,24 @@ export default function HostGigWorkspace({ session, onSignOut }) {
 
   return (
     <main className="gig-shell">
-      <WorkspaceHeader session={session} onSignOut={onSignOut} />
+      <WorkspaceHeader
+        session={session}
+        onSignOut={onSignOut}
+        onOpenMessages={() => navigateToSection('host-messages')}
+      />
       <nav className="host-section-nav" aria-label="Host workspace sections">
-        <a href="#create-gig">Post a gig</a>
-        <a href="#my-gigs">My gigs</a>
-        <a href="#host-bookings">Bookings</a>
-        <a href="#host-messages">Messages</a>
-        <a href="#host-explore">Explore artists</a>
-        <a href="#host-feed">Feed</a>
+        <a className="host-home-link" href="#host-feed" aria-label="Home - feed" title="Home - feed" onClick={(event) => { event.preventDefault(); navigateToSection('host-feed') }}><HomeIcon /><span>Home</span></a>
+        <a href="#host-profile" onClick={(event) => { event.preventDefault(); navigateToSection('host-profile') }}>My profile</a>
+        <a href="#create-gig" onClick={(event) => { event.preventDefault(); navigateToSection('create-gig') }}>Post a gig</a>
+        <a href="#my-gigs" onClick={(event) => { event.preventDefault(); navigateToSection('my-gigs') }}>My gigs</a>
+        <a href="#host-bookings" onClick={(event) => { event.preventDefault(); navigateToSection('host-bookings') }}>Bookings</a>
+        <a href="#host-explore" onClick={(event) => { event.preventDefault(); navigateToSection('host-explore') }}>Explore artists</a>
       </nav>
+      <section id="host-profile" className="host-wide-section host-profile-section">
+        <div className="host-wide-content">
+          <MyFeedProfile session={session} />
+        </div>
+      </section>
       <div className="gig-layout">
         <section id="create-gig">
           <p className="eyebrow">HOST WORKSPACE</p>

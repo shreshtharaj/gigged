@@ -14,6 +14,7 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -31,11 +32,23 @@ public class FeedMediaStorageService {
     private static final int MAX_OUTPUT_DIMENSION = 2000;
 
     private final Path uploadDirectory;
+    private final Path storyDirectory;
 
-    public FeedMediaStorageService(@Value("${gigged.media.directory:uploads}") String uploadDirectory) {
+    public FeedMediaStorageService(
+            @Value("${gigged.media.directory:uploads}") String uploadDirectory,
+            @Value("${gigged.story-media.directory:}") String storyDirectory
+    ) {
         this.uploadDirectory = Path.of(uploadDirectory).toAbsolutePath().normalize();
+        this.storyDirectory = storyDirectory.isBlank()
+                ? this.uploadDirectory.resolveSibling("story-media")
+                : Path.of(storyDirectory).toAbsolutePath().normalize();
+        if (this.storyDirectory.startsWith(this.uploadDirectory)
+                || this.uploadDirectory.startsWith(this.storyDirectory)) {
+            throw new IllegalArgumentException("Story media must be stored outside the public media directory.");
+        }
         try {
             Files.createDirectories(this.uploadDirectory);
+            Files.createDirectories(this.storyDirectory);
         } catch (IOException exception) {
             throw new IllegalStateException("The feed media directory could not be initialized.", exception);
         }
@@ -68,6 +81,55 @@ public class FeedMediaStorageService {
             throw invalidMedia();
         }
         throw invalidMedia();
+    }
+
+    public StoredStoryMedia storeStory(MultipartFile upload) {
+        if (upload == null || upload.isEmpty()) {
+            throw invalidStoryMedia();
+        }
+        String contentType = upload.getContentType() == null
+                ? ""
+                : upload.getContentType().toLowerCase(Locale.ROOT);
+        byte[] bytes;
+        try {
+            bytes = upload.getBytes();
+        } catch (IOException exception) {
+            throw invalidStoryMedia();
+        }
+        if ("image/jpeg".equals(contentType) || "image/png".equals(contentType)) {
+            if (bytes.length > MAX_IMAGE_SIZE) {
+                throw invalidStoryMedia();
+            }
+            try {
+                return storeStoryImage(decodeImage(bytes, contentType));
+            } catch (IOException exception) {
+                throw invalidStoryMedia();
+            }
+        }
+        if (("video/mp4".equals(contentType) || "video/webm".equals(contentType))
+                && bytes.length <= MAX_VIDEO_SIZE
+                && hasVideoSignature(bytes, contentType)) {
+            String extension = "video/mp4".equals(contentType) ? ".mp4" : ".webm";
+            return storeStoryBytes(bytes, extension, contentType);
+        }
+        throw invalidStoryMedia();
+    }
+
+    public Path getStoryMediaPath(String mediaKey) {
+        Path path = storyPath(mediaKey);
+        if (!Files.isRegularFile(path)) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "STORY_MEDIA_NOT_FOUND", "Story media was not found.");
+        }
+        return path;
+    }
+
+    public void deleteStoryMedia(String mediaKey) {
+        Path path = storyPath(mediaKey);
+        try {
+            Files.deleteIfExists(path);
+        } catch (IOException exception) {
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "STORY_MEDIA_DELETE_FAILED", "The story media could not be removed.");
+        }
     }
 
     public void delete(String mediaUrl) {
@@ -127,6 +189,56 @@ public class FeedMediaStorageService {
             deleteTemporaryFile(temporaryFile, exception);
             throw storageFailure();
         }
+    }
+
+    private StoredStoryMedia storeStoryImage(BufferedImage source) {
+        BufferedImage resized = resize(source);
+        return writeStoryBytes(toJpegBytes(resized), ".jpg", "image/jpeg");
+    }
+
+    private StoredStoryMedia storeStoryBytes(byte[] bytes, String extension, String contentType) {
+        return writeStoryBytes(bytes, extension, contentType);
+    }
+
+    private StoredStoryMedia writeStoryBytes(byte[] bytes, String extension, String contentType) {
+        String fileName = UUID.randomUUID() + extension;
+        Path target = storyDirectory.resolve(fileName).normalize();
+        if (!target.startsWith(storyDirectory)) {
+            throw storageFailure();
+        }
+        Path temporaryFile = null;
+        try {
+            temporaryFile = Files.createTempFile(storyDirectory, "story-", extension);
+            Files.write(temporaryFile, bytes);
+            Files.move(temporaryFile, target, StandardCopyOption.REPLACE_EXISTING);
+            return new StoredStoryMedia(fileName, contentType);
+        } catch (IOException exception) {
+            deleteTemporaryFile(temporaryFile, exception);
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "STORY_MEDIA_STORAGE_FAILED", "The story media could not be saved.");
+        }
+    }
+
+    private byte[] toJpegBytes(BufferedImage image) {
+        try (ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            if (!ImageIO.write(image, "jpg", output)) {
+                throw new IOException("No JPEG writer is available.");
+            }
+            return output.toByteArray();
+        } catch (IOException exception) {
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "STORY_MEDIA_STORAGE_FAILED", "The story media could not be saved.");
+        }
+    }
+
+    private Path storyPath(String mediaKey) {
+        if (mediaKey == null
+                || !mediaKey.matches("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\\.(jpg|mp4|webm)")) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "STORY_MEDIA_NOT_FOUND", "Story media was not found.");
+        }
+        Path path = storyDirectory.resolve(mediaKey).normalize();
+        if (!path.startsWith(storyDirectory)) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "STORY_MEDIA_NOT_FOUND", "Story media was not found.");
+        }
+        return path;
     }
 
     private BufferedImage decodeImage(byte[] bytes, String contentType) throws IOException {
@@ -212,6 +324,14 @@ public class FeedMediaStorageService {
         );
     }
 
+    private ApiException invalidStoryMedia() {
+        return new ApiException(
+                HttpStatus.BAD_REQUEST,
+                "INVALID_STORY_MEDIA",
+                "Upload a JPEG or PNG image under 5 MB, or an MP4 or WebM video under 25 MB."
+        );
+    }
+
     private ApiException storageFailure() {
         return new ApiException(
                 HttpStatus.INTERNAL_SERVER_ERROR,
@@ -221,5 +341,8 @@ public class FeedMediaStorageService {
     }
 
     public record StoredMedia(String url, String contentType) {
+    }
+
+    public record StoredStoryMedia(String key, String contentType) {
     }
 }

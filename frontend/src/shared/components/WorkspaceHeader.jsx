@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import Brand from './Brand.jsx'
 import ProfileAvatar from './ProfileAvatar.jsx'
+import ProfilePhotoEditor from './ProfilePhotoEditor.jsx'
 import { updateUserProfile, uploadUserProfilePhoto } from '../api/profileApi.js'
 
 export default function WorkspaceHeader({
@@ -8,6 +9,10 @@ export default function WorkspaceHeader({
   onSignOut,
   busy = false,
   onOpenArtistProfile,
+  onHome,
+  onOpenMessages,
+  homeActive = false,
+  messagesActive = false,
   onBack,
   backLabel = 'Back',
 }) {
@@ -29,6 +34,34 @@ export default function WorkspaceHeader({
       <header className="workspace-topbar">
         <Brand />
         <div className="workspace-account">
+          {(onHome || onOpenMessages) && (
+            <nav className="workspace-quick-nav" aria-label="Workspace navigation">
+              {onHome && (
+                <button
+                  type="button"
+                  className={homeActive ? 'workspace-quick-button active' : 'workspace-quick-button'}
+                  aria-label="Home - feed"
+                  title="Home - feed"
+                  aria-current={homeActive ? 'page' : undefined}
+                  onClick={onHome}
+                >
+                  <HomeIcon />
+                </button>
+              )}
+              {onOpenMessages && (
+                <button
+                  type="button"
+                  className={messagesActive ? 'workspace-quick-button workspace-messages-button active' : 'workspace-quick-button workspace-messages-button'}
+                  aria-label="Messages"
+                  aria-current={messagesActive ? 'page' : undefined}
+                  onClick={onOpenMessages}
+                >
+                  <MessagesIcon />
+                  <span>Messages</span>
+                </button>
+              )}
+            </nav>
+          )}
           {onBack && <button type="button" className="text-button" onClick={onBack}>{backLabel}</button>}
           <span className="role-tag">{user.role}</span>
           <details className="workspace-profile-dropdown">
@@ -71,10 +104,28 @@ export default function WorkspaceHeader({
   )
 }
 
+export function HomeIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1V10Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+function MessagesIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M4 5.5h16v12H9l-5 3v-15Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+      <path d="M8 10h8M8 14h5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  )
+}
+
 function ProfileSettingsDialog({ session, user, onClose, onUpdated }) {
   const [name, setName] = useState(user.name)
   const [busy, setBusy] = useState(false)
   const [photoBusy, setPhotoBusy] = useState(false)
+  const [photoFile, setPhotoFile] = useState(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
@@ -103,7 +154,7 @@ function ProfileSettingsDialog({ session, user, onClose, onUpdated }) {
     }
   }
 
-  async function uploadPhoto(event) {
+  function selectPhoto(event) {
     const file = event.target.files?.[0]
     if (!file) return
     setError('')
@@ -113,16 +164,22 @@ function ProfileSettingsDialog({ session, user, onClose, onUpdated }) {
       event.target.value = ''
       return
     }
+    setPhotoFile(file)
+    event.target.value = ''
+  }
+
+  async function uploadPhoto(file) {
+    setError('')
     setPhotoBusy(true)
     try {
       const updated = await uploadUserProfilePhoto(session.accessToken, file)
       onUpdated(updated)
+      setPhotoFile(null)
       setNotice('Profile photo updated.')
     } catch (requestError) {
       setError(requestError.message)
     } finally {
       setPhotoBusy(false)
-      event.target.value = ''
     }
   }
 
@@ -135,11 +192,20 @@ function ProfileSettingsDialog({ session, user, onClose, onUpdated }) {
         <div className="profile-settings-photo">
           <ProfileAvatar user={user} />
           <label className="secondary-button profile-photo-button">
-            {photoBusy ? 'Uploading...' : 'Change photo'}
-            <input type="file" accept="image/jpeg,image/png" onChange={uploadPhoto} disabled={photoBusy} />
+            Change photo
+            <input type="file" accept="image/jpeg,image/png" onChange={selectPhoto} disabled={photoBusy} />
           </label>
           <span>JPEG or PNG, up to 5 MB</span>
         </div>
+        {photoFile && (
+          <ProfilePhotoEditor
+            file={photoFile}
+            busy={photoBusy}
+            onCancel={() => setPhotoFile(null)}
+            onSave={uploadPhoto}
+            onError={setError}
+          />
+        )}
         <form className="profile-settings-form" onSubmit={saveName}>
           <label className="artist-field">
             <span>Display name</span>

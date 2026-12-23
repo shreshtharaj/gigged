@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import WorkspaceHeader from '../../shared/components/WorkspaceHeader.jsx'
+import { useEffect, useRef, useState } from 'react'
+import WorkspaceHeader, { HomeIcon } from '../../shared/components/WorkspaceHeader.jsx'
 import ProfileAvatar from '../../shared/components/ProfileAvatar.jsx'
 import ArtistDirectory from './components/ArtistDirectory.jsx'
 import ArtistProfileEditor from './components/ArtistProfileEditor.jsx'
@@ -9,11 +9,12 @@ import ArtistApplications from '../gig/ArtistApplications.jsx'
 import ArtistBookings from '../booking/ArtistBookings.jsx'
 import MessageCenter from '../messaging/MessageCenter.jsx'
 import FeedWorkspace from '../feed/FeedWorkspace.jsx'
+import FeedPostComposerDialog from '../feed/FeedPostComposerDialog.jsx'
 import { getFeed, getFollowSummary } from '../feed/feedApi.js'
 import './artist.css'
 
 const bottomViews = [
-  ['messages', 'Messages', '▤'],
+  ['feed', 'Home', null],
   ['gigs', 'Gigs', 'G'],
   ['collaborators', 'Find collaborators', '⌕'],
   ['applications', 'Applications', '▱'],
@@ -33,6 +34,8 @@ export default function ArtistWorkspace({
   const [selectedConversationType, setSelectedConversationType] = useState('INQUIRY')
   const [messageSelectionRequest, setMessageSelectionRequest] = useState(0)
   const [applicationGigId, setApplicationGigId] = useState(initialGigId)
+  const viewRef = useRef(view)
+  viewRef.current = view
 
   useEffect(() => {
     function openFeed() {
@@ -40,6 +43,21 @@ export default function ArtistWorkspace({
     }
     window.addEventListener('gigged-open-feed', openFeed)
     return () => window.removeEventListener('gigged-open-feed', openFeed)
+  }, [])
+
+  useEffect(() => {
+    const workspaceHistoryState = { giggedWorkspace: true, workspace: 'artist' }
+    if (window.history.state?.workspace !== 'artist') {
+      window.history.pushState(workspaceHistoryState, '', window.location.href)
+    }
+    function returnHome() {
+      if (viewRef.current !== 'feed') {
+        setView('feed')
+        window.history.pushState(workspaceHistoryState, '', `${window.location.pathname}${window.location.search}`)
+      }
+    }
+    window.addEventListener('popstate', returnHome)
+    return () => window.removeEventListener('popstate', returnHome)
   }, [])
 
   function handleProfileLoaded(exists) {
@@ -93,6 +111,10 @@ export default function ArtistWorkspace({
         session={session}
         onSignOut={onSignOut}
         busy={busy}
+        onHome={() => setView('feed')}
+        onOpenMessages={() => setView('messages')}
+        homeActive={view === 'feed'}
+        messagesActive={view === 'messages'}
         onOpenArtistProfile={() => setView('profile')}
       />
       <div className="workspace-content">
@@ -102,6 +124,7 @@ export default function ArtistWorkspace({
             applicationGigId={applicationGigId}
             onProfileLoaded={handleProfileLoaded}
             onProfileSaved={handleProfileSaved}
+            onBackToFeed={() => setView('feed')}
             onOpenGigs={() => setView('gigs')}
           />
         )}
@@ -128,7 +151,7 @@ export default function ArtistWorkspace({
             session={session}
             initialApplyGigId={applicationGigId}
             onApplicationIntentHandled={handleApplicationIntentHandled}
-            onBack={() => setView('profile')}
+            onBack={() => setView('feed')}
             onSignIn={(gigId) => {
               if (gigId) setApplicationGigId(gigId)
               setView('profile')
@@ -153,7 +176,9 @@ export default function ArtistWorkspace({
             className={view === value ? 'active' : ''}
             onClick={() => setView(value)}
           >
-            {value === 'profile'
+            {value === 'feed'
+              ? <span className="bottom-nav-icon bottom-nav-home"><HomeIcon /></span>
+              : value === 'profile'
               ? <ProfileAvatar user={session.user} className="bottom-nav-avatar" />
               : <span className={`bottom-nav-icon bottom-nav-${value}`} aria-hidden="true">{icon}</span>}
             <span className="bottom-nav-label">{label}</span>
@@ -164,10 +189,11 @@ export default function ArtistWorkspace({
   )
 }
 
-function ArtistProfileDashboard({ session, applicationGigId, onProfileLoaded, onProfileSaved, onOpenGigs }) {
+function ArtistProfileDashboard({ session, applicationGigId, onProfileLoaded, onProfileSaved, onBackToFeed, onOpenGigs }) {
   const [profileTab, setProfileTab] = useState('posts')
   const [followSummary, setFollowSummary] = useState({ followers: 0, following: 0 })
   const [posts, setPosts] = useState([])
+  const [composerOpen, setComposerOpen] = useState(false)
   const [loadingPosts, setLoadingPosts] = useState(true)
   const [profileError, setProfileError] = useState('')
 
@@ -191,7 +217,7 @@ function ArtistProfileDashboard({ session, applicationGigId, onProfileLoaded, on
   if (profileTab === 'edit') {
     return (
       <section className="artist-profile-dashboard">
-        <button type="button" className="artist-profile-back" onClick={() => setProfileTab('posts')}>← Back to profile</button>
+        <button type="button" className="artist-profile-back" onClick={onBackToFeed}>← Back to feed</button>
         <ArtistProfileEditor
           accessToken={session.accessToken}
           pendingApplicationGigId={applicationGigId}
@@ -218,6 +244,15 @@ function ArtistProfileDashboard({ session, applicationGigId, onProfileLoaded, on
           <button type="button"><strong>{followSummary.followers}</strong><span>Followers</span></button>
           <button type="button"><strong>{followSummary.following}</strong><span>Following</span></button>
         </div>
+        <button
+          type="button"
+          className="artist-profile-create-post"
+          onClick={() => setComposerOpen(true)}
+          aria-label="Create post"
+          title="Create post"
+        >
+          +
+        </button>
         <button type="button" className="artist-profile-edit" onClick={() => setProfileTab('edit')}>Edit artist profile</button>
       </header>
 
@@ -233,7 +268,7 @@ function ArtistProfileDashboard({ session, applicationGigId, onProfileLoaded, on
               <span aria-hidden="true">◎</span>
               <strong>Your public posts will appear here</strong>
               <p>Share a performance, rehearsal or collaboration update on the feed.</p>
-              <button type="button" className="primary-button" onClick={() => window.dispatchEvent(new CustomEvent('gigged-open-feed'))}>Go to feed</button>
+              <button type="button" className="primary-button" onClick={() => setComposerOpen(true)}>Create your first post</button>
             </div>
           ) : (
             <div className="artist-profile-post-grid">
@@ -255,6 +290,13 @@ function ArtistProfileDashboard({ session, applicationGigId, onProfileLoaded, on
         <div className="artist-profile-bookings">
           <ArtistBookings accessToken={session.accessToken} />
         </div>
+      )}
+      {composerOpen && (
+        <FeedPostComposerDialog
+          session={session}
+          onClose={() => setComposerOpen(false)}
+          onCreated={(post) => setPosts((current) => [post, ...current].slice(0, 50))}
+        />
       )}
     </section>
   )

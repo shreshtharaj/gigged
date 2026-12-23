@@ -24,7 +24,8 @@ class FeedMediaStorageServiceTest {
     void storesImagesAsNormalizedJpegAndAcceptsSupportedVideoSignatures() throws Exception {
         ByteArrayOutputStream imageBytes = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(24, 16, BufferedImage.TYPE_INT_ARGB), "png", imageBytes);
-        FeedMediaStorageService service = new FeedMediaStorageService(tempDirectory.toString());
+        Path publicMediaDirectory = tempDirectory.resolve("public");
+        FeedMediaStorageService service = storageService();
 
         FeedMediaStorageService.StoredMedia image = service.store(new MockMultipartFile(
                 "media", "post.png", "image/png", imageBytes.toByteArray()));
@@ -38,14 +39,14 @@ class FeedMediaStorageServiceTest {
         assertEquals("image/jpeg", image.contentType());
         assertEquals("video/mp4", video.contentType());
         assertEquals("video/webm", webm.contentType());
-        assertTrue(Files.exists(tempDirectory.resolve(image.url().substring("/media/".length()))));
-        assertTrue(Files.exists(tempDirectory.resolve(video.url().substring("/media/".length()))));
-        assertTrue(Files.exists(tempDirectory.resolve(webm.url().substring("/media/".length()))));
+        assertTrue(Files.exists(publicMediaDirectory.resolve(image.url().substring("/media/".length()))));
+        assertTrue(Files.exists(publicMediaDirectory.resolve(video.url().substring("/media/".length()))));
+        assertTrue(Files.exists(publicMediaDirectory.resolve(webm.url().substring("/media/".length()))));
     }
 
     @Test
     void rejectsSpoofedAndOversizedMedia() {
-        FeedMediaStorageService service = new FeedMediaStorageService(tempDirectory.toString());
+        FeedMediaStorageService service = storageService();
         MockMultipartFile spoofedVideo = new MockMultipartFile(
                 "media", "clip.mp4", "video/mp4", new byte[]{1, 2, 3, 4, 5, 6, 7, 8});
         MockMultipartFile oversizedVideo = new MockMultipartFile(
@@ -56,5 +57,29 @@ class FeedMediaStorageServiceTest {
         assertThrows(ApiException.class, () -> service.store(spoofedVideo));
         assertThrows(ApiException.class, () -> service.store(oversizedVideo));
         assertThrows(ApiException.class, () -> service.store(oversizedImage));
+    }
+
+    @Test
+    void storesStoryMediaOutsidePublicMediaAndDeletesIt() throws Exception {
+        ByteArrayOutputStream imageBytes = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(24, 16, BufferedImage.TYPE_INT_RGB), "png", imageBytes);
+        FeedMediaStorageService service = storageService();
+
+        FeedMediaStorageService.StoredStoryMedia story = service.storeStory(new MockMultipartFile(
+                "media", "story.png", "image/png", imageBytes.toByteArray()));
+        Path storyPath = service.getStoryMediaPath(story.key());
+
+        assertEquals("image/jpeg", story.contentType());
+        assertTrue(storyPath.startsWith(tempDirectory.resolve("private")));
+        assertTrue(Files.exists(storyPath));
+        service.deleteStoryMedia(story.key());
+        assertTrue(Files.notExists(storyPath));
+    }
+
+    private FeedMediaStorageService storageService() {
+        return new FeedMediaStorageService(
+                tempDirectory.resolve("public").toString(),
+                tempDirectory.resolve("private").toString()
+        );
     }
 }

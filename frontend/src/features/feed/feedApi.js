@@ -1,4 +1,4 @@
-import { apiRequest } from '../../shared/api/apiClient.js'
+import { ApiError, apiRequest } from '../../shared/api/apiClient.js'
 
 function authorization(accessToken) {
   return { Authorization: `Bearer ${accessToken}` }
@@ -21,6 +21,46 @@ export function createFeedPost(accessToken, post, media) {
     method: 'POST',
     headers: authorization(accessToken),
     body,
+  })
+}
+
+export function getFeedStories(accessToken) {
+  return apiRequest('/api/feed/stories', { headers: authorization(accessToken) })
+}
+
+export function createFeedStory(accessToken, media) {
+  const body = new FormData()
+  body.append('media', media)
+  return apiRequest('/api/feed/stories', {
+    method: 'POST',
+    headers: authorization(accessToken),
+    body,
+  })
+}
+
+export async function getFeedStoryMedia(accessToken, storyId) {
+  const headers = new Headers(authorization(accessToken))
+  const response = await fetch(`/api/feed/stories/${storyId}/media`, { headers })
+  if (response.status === 401) {
+    window.dispatchEvent(new Event('gigged:session-expired'))
+  }
+  if (!response.ok) {
+    let message = `The server returned an error (${response.status}). Please try again.`
+    try {
+      const body = await response.json()
+      message = body.message || message
+    } catch {
+      message = `The server returned an error (${response.status}). Please try again.`
+    }
+    throw new ApiError(message, {}, response.status)
+  }
+  return response.blob()
+}
+
+export function deleteFeedStory(accessToken, storyId) {
+  return apiRequest(`/api/feed/stories/${storyId}`, {
+    method: 'DELETE',
+    headers: authorization(accessToken),
   })
 }
 
