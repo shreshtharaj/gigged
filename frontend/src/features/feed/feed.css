@@ -499,6 +499,10 @@
   box-shadow: var(--shadow-soft);
 }
 
+.image-editor-dialog .image-editor {
+  margin-bottom: 0;
+}
+
 .feed-composer-dialog h2 {
   margin: 4px 0 20px;
   color: var(--ink);
@@ -798,7 +802,8 @@
 }
 
 .feed-workspace {
-  max-width: 720px;
+  width: 100%;
+  max-width: 960px;
   color: var(--ink);
 }
 
@@ -886,24 +891,80 @@
 }
 
 @media (max-width: 620px) {
+  .feed-workspace {
+    width: 100vw;
+    max-width: none;
+    margin-left: calc(50% - 50vw);
+  }
+
+  .feed-stories {
+    margin: 0;
+    padding: 12px 14px 11px;
+    border-bottom-color: rgb(153 177 218 / 16%);
+  }
+
+  .feed-stories-list {
+    gap: 14px;
+    scrollbar-width: none;
+  }
+
+  .feed-stories-list::-webkit-scrollbar {
+    display: none;
+  }
+
+  .feed-story-tile {
+    min-width: 76px;
+  }
+
+  .feed-story-ring {
+    width: 70px;
+    height: 70px;
+  }
+
+  .feed-story-name {
+    width: 76px;
+    font-size: 10px;
+  }
+
+  .feed-workspace > .feed-filter {
+    margin: 11px 14px 10px;
+  }
+
   .feed-post-list {
-    gap: 10px;
+    gap: 0;
   }
 
   .feed-post {
-    border-right: 0;
-    border-left: 0;
+    border: 0;
     border-radius: 0;
+    box-shadow: none;
     background: transparent;
+  }
+
+  .feed-post + .feed-post {
+    border-top: 1px solid rgb(153 177 218 / 14%);
+  }
+
+  .feed-post:hover {
+    border-color: transparent;
     box-shadow: none;
   }
 
-  .feed-post-header {
-    padding: 9px 14px;
+  .feed-post-media {
+    height: min(125vw, 78svh);
+    max-height: none;
   }
 
-  .feed-post-media {
-    max-height: 78svh;
+  .feed-post-header {
+    min-height: 60px;
+  }
+
+  .feed-post-copy {
+    padding-bottom: 3px;
+  }
+
+  .feed-post-actions {
+    padding-bottom: 12px;
   }
 
   .feed-post-copy {

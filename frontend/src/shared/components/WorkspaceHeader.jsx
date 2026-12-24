@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import Brand from './Brand.jsx'
 import ProfileAvatar from './ProfileAvatar.jsx'
-import ProfilePhotoEditor from './ProfilePhotoEditor.jsx'
+import ImageEditor from './ImageEditor.jsx'
 import { updateUserProfile, uploadUserProfilePhoto } from '../api/profileApi.js'
 
 export default function WorkspaceHeader({
@@ -198,12 +198,15 @@ function ProfileSettingsDialog({ session, user, onClose, onUpdated }) {
           <span>JPEG or PNG, up to 5 MB</span>
         </div>
         {photoFile && (
-          <ProfilePhotoEditor
+          <ImageEditor
             file={photoFile}
             busy={photoBusy}
             onCancel={() => setPhotoFile(null)}
             onSave={uploadPhoto}
             onError={setError}
+            aspectRatios={[{ label: 'Square', value: 1 }]}
+            outputName="profile-photo.jpg"
+            title="Crop and edit profile photo"
           />
         )}
         <form className="profile-settings-form" onSubmit={saveName}>

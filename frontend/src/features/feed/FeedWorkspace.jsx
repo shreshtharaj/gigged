@@ -256,7 +256,7 @@ export default function FeedWorkspace({ session, onExplore = () => {} }) {
               </header>
               {post.mediaUrl && (
                 post.mediaType?.startsWith('video/')
-                  ? <video className="feed-post-media" src={post.mediaUrl} controls preload="metadata">Your browser does not support embedded video.</video>
+                  ? <video className="feed-post-media" src={post.mediaUrl} controls playsInline preload="metadata">Your browser does not support embedded video.</video>
                   : <img className="feed-post-media" src={post.mediaUrl} alt={`Media shared by ${post.authorName}`} loading="lazy" />
               )}
               <div className="feed-post-copy">

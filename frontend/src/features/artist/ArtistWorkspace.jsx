@@ -267,8 +267,7 @@ function ArtistProfileDashboard({ session, applicationGigId, onProfileLoaded, on
             <div className="artist-profile-empty">
               <span aria-hidden="true">◎</span>
               <strong>Your public posts will appear here</strong>
-              <p>Share a performance, rehearsal or collaboration update on the feed.</p>
-              <button type="button" className="primary-button" onClick={() => setComposerOpen(true)}>Create your first post</button>
+              <p>Use the + button on your profile to share a performance, rehearsal or collaboration update.</p>
             </div>
           ) : (
             <div className="artist-profile-post-grid">

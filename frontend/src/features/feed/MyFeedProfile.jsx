@@ -56,17 +56,13 @@ export default function MyFeedProfile({ session }) {
       </header>
       <div className="my-feed-profile-heading">
         <h2>Posts</h2>
-        <button type="button" className="secondary-button" onClick={() => setComposerOpen(true)}>
-          <span aria-hidden="true">＋</span> Create post
-        </button>
       </div>
       {error && <p className="workspace-error" role="alert">{error}</p>}
       {loading ? <p className="workspace-state">Loading your posts...</p> : posts.length === 0 ? (
         <div className="my-feed-profile-empty">
           <span aria-hidden="true">＋</span>
           <strong>Your posts will appear here</strong>
-          <p>Share a performance, event, rehearsal, or collaboration update.</p>
-          <button type="button" className="primary-button" onClick={() => setComposerOpen(true)}>Create your first post</button>
+          <p>Use the + button above to share a performance, event, rehearsal, or collaboration update.</p>
         </div>
       ) : (
         <div className="artist-profile-post-grid">

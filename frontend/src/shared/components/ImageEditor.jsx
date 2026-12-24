@@ -1,25 +1,27 @@
 import { useEffect, useRef, useState } from 'react'
-import './profile-photo-editor.css'
+import './image-editor.css'
 
-const PREVIEW_SIZE = 280
-const OUTPUT_SIZE = 1200
+const PREVIEW_WIDTH = 280
+const OUTPUT_WIDTH = 1200
 const MAX_IMAGE_DIMENSION = 6000
 const MAX_IMAGE_PIXELS = 16_000_000
 const MAX_OUTPUT_FILE_SIZE = 5 * 1024 * 1024
 
-function getFitScale(width, height, rotation, size) {
+function getFitScale(width, height, rotation, stageWidth, stageHeight) {
   const radians = (rotation * Math.PI) / 180
   const rotatedWidth = Math.abs(width * Math.cos(radians)) + Math.abs(height * Math.sin(radians))
   const rotatedHeight = Math.abs(width * Math.sin(radians)) + Math.abs(height * Math.cos(radians))
-  return Math.max(size / rotatedWidth, size / rotatedHeight)
+  return Math.max(stageWidth / rotatedWidth, stageHeight / rotatedHeight)
 }
 
-function getOffsetLimits(width, height, rotation, zoom, size) {
+function getOffsetLimits(width, height, rotation, zoom, stageWidth, stageHeight) {
   const radians = (rotation * Math.PI) / 180
-  const scale = getFitScale(width, height, rotation, size) * zoom
+  const rotatedWidth = Math.abs(width * Math.cos(radians)) + Math.abs(height * Math.sin(radians))
+  const rotatedHeight = Math.abs(width * Math.sin(radians)) + Math.abs(height * Math.cos(radians))
+  const scale = getFitScale(width, height, rotation, stageWidth, stageHeight) * zoom
   return {
-    x: Math.max(0, (width * Math.abs(Math.cos(radians)) + height * Math.abs(Math.sin(radians))) * scale / 2 - size / 2),
-    y: Math.max(0, (width * Math.abs(Math.sin(radians)) + height * Math.abs(Math.cos(radians))) * scale / 2 - size / 2),
+    x: Math.max(0, rotatedWidth * scale / 2 - stageWidth / 2),
+    y: Math.max(0, rotatedHeight * scale / 2 - stageHeight / 2),
   }
 }
 
@@ -30,13 +32,25 @@ function limitOffset(offset, limits) {
   }
 }
 
-export default function ProfilePhotoEditor({ file, busy, onCancel, onSave, onError }) {
+export default function ImageEditor({
+  file,
+  busy,
+  onCancel,
+  onSave,
+  onError,
+  errorMessage = '',
+  aspectRatios = [{ label: 'Square', value: 1 }],
+  defaultAspectRatio = 1,
+  outputName = 'edited-image.jpg',
+  title = 'Crop and edit photo',
+}) {
   const stageRef = useRef(null)
   const dragRef = useRef(null)
   const [source, setSource] = useState(null)
   const [loadError, setLoadError] = useState('')
   const [exporting, setExporting] = useState(false)
-  const [stageSize, setStageSize] = useState(PREVIEW_SIZE)
+  const [stageSize, setStageSize] = useState({ width: PREVIEW_WIDTH, height: PREVIEW_WIDTH })
+  const [aspectRatio, setAspectRatio] = useState(defaultAspectRatio)
   const [zoom, setZoom] = useState(1)
   const [rotation, setRotation] = useState(0)
   const [flipped, setFlipped] = useState(false)
@@ -47,6 +61,7 @@ export default function ProfilePhotoEditor({ file, busy, onCancel, onSave, onErr
     let active = true
     setSource(null)
     setLoadError('')
+    setAspectRatio(defaultAspectRatio)
     setZoom(1)
     setRotation(0)
     setFlipped(false)
@@ -79,19 +94,26 @@ export default function ProfilePhotoEditor({ file, busy, onCancel, onSave, onErr
       active = false
       URL.revokeObjectURL(url)
     }
-  }, [file])
+  }, [defaultAspectRatio, file])
 
   useEffect(() => {
     const stage = stageRef.current
     if (!stage) return undefined
-    const observer = new ResizeObserver(() => setStageSize(stage.clientWidth || PREVIEW_SIZE))
+    const observer = new ResizeObserver(() => setStageSize({
+      width: stage.clientWidth || PREVIEW_WIDTH,
+      height: stage.clientHeight || PREVIEW_WIDTH,
+    }))
     observer.observe(stage)
     return () => observer.disconnect()
   }, [])
 
-  const previewSize = stageSize
+  const cropRatio = aspectRatio === 'original'
+    ? (source ? source.width / source.height : 1)
+    : Number(aspectRatio)
+  const stageWidth = stageSize.width
+  const stageHeight = stageSize.height
   const fitScale = source
-    ? getFitScale(source.width, source.height, rotation, previewSize) * zoom
+    ? getFitScale(source.width, source.height, rotation, stageWidth, stageHeight) * zoom
     : 1
   const imageStyle = source ? {
     width: source.width * fitScale,
@@ -102,14 +124,22 @@ export default function ProfilePhotoEditor({ file, busy, onCancel, onSave, onErr
     transform: `translate(-50%, -50%) rotate(${rotation}deg) scaleX(${flipped ? -1 : 1})`,
   } : undefined
 
+  function getStageDimensions(ratio = cropRatio) {
+    const width = stageRef.current?.clientWidth || PREVIEW_WIDTH
+    return {
+      width,
+      height: width / ratio,
+    }
+  }
+
   function updateZoom(value) {
     const nextZoom = Number(value)
     setZoom(nextZoom)
     if (!source) return
-    const size = stageRef.current?.clientWidth || PREVIEW_SIZE
+    const size = getStageDimensions()
     setOffset((current) => limitOffset(
       current,
-      getOffsetLimits(source.width, source.height, rotation, nextZoom, size),
+      getOffsetLimits(source.width, source.height, rotation, nextZoom, size.width, size.height),
     ))
   }
 
@@ -117,10 +147,22 @@ export default function ProfilePhotoEditor({ file, busy, onCancel, onSave, onErr
     const nextRotation = (rotation + amount + 360) % 360
     setRotation(nextRotation)
     if (!source) return
-    const size = stageRef.current?.clientWidth || PREVIEW_SIZE
+    const size = getStageDimensions()
     setOffset((current) => limitOffset(
       current,
-      getOffsetLimits(source.width, source.height, nextRotation, zoom, size),
+      getOffsetLimits(source.width, source.height, nextRotation, zoom, size.width, size.height),
+    ))
+  }
+
+  function selectAspectRatio(value) {
+    setAspectRatio(value)
+    if (!source) return
+    const ratio = value === 'original' ? source.width / source.height : Number(value)
+    const size = getStageDimensions(ratio)
+    setStageSize(size)
+    setOffset((current) => limitOffset(
+      current,
+      getOffsetLimits(source.width, source.height, rotation, zoom, size.width, size.height),
     ))
   }
 
@@ -139,11 +181,11 @@ export default function ProfilePhotoEditor({ file, busy, onCancel, onSave, onErr
   function moveImage(event) {
     const drag = dragRef.current
     if (!drag || drag.pointerId !== event.pointerId || !source) return
-    const size = stageRef.current?.clientWidth || PREVIEW_SIZE
+    const size = getStageDimensions()
     setOffset(limitOffset({
       x: drag.offset.x + event.clientX - drag.x,
       y: drag.offset.y + event.clientY - drag.y,
-    }, getOffsetLimits(source.width, source.height, rotation, zoom, size)))
+    }, getOffsetLimits(source.width, source.height, rotation, zoom, size.width, size.height)))
   }
 
   function moveWithKeyboard(event) {
@@ -156,11 +198,11 @@ export default function ProfilePhotoEditor({ file, busy, onCancel, onSave, onErr
     const movement = movements[event.key]
     if (!movement || !source || busy || exporting) return
     event.preventDefault()
-    const size = stageRef.current?.clientWidth || PREVIEW_SIZE
+    const size = getStageDimensions()
     setOffset((current) => limitOffset({
       x: current.x + movement.x,
       y: current.y + movement.y,
-    }, getOffsetLimits(source.width, source.height, rotation, zoom, size)))
+    }, getOffsetLimits(source.width, source.height, rotation, zoom, size.width, size.height)))
   }
 
   function stopDrag(event) {
@@ -171,6 +213,13 @@ export default function ProfilePhotoEditor({ file, busy, onCancel, onSave, onErr
   }
 
   function resetEdits() {
+    setAspectRatio(defaultAspectRatio)
+    if (source) {
+      const ratio = defaultAspectRatio === 'original'
+        ? source.width / source.height
+        : Number(defaultAspectRatio)
+      setStageSize(getStageDimensions(ratio))
+    }
     setZoom(1)
     setRotation(0)
     setFlipped(false)
@@ -187,26 +236,30 @@ export default function ProfilePhotoEditor({ file, busy, onCancel, onSave, onErr
       await image.decode()
 
       const canvas = document.createElement('canvas')
-      canvas.width = OUTPUT_SIZE
-      canvas.height = OUTPUT_SIZE
+      const size = getStageDimensions()
+      const outputScale = OUTPUT_WIDTH / Math.max(size.width, size.height)
+      const outputWidth = Math.max(1, Math.round(size.width * outputScale))
+      const outputHeight = Math.max(1, Math.round(size.height * outputScale))
+      const scaleX = outputWidth / size.width
+      const scaleY = outputHeight / size.height
+      canvas.width = outputWidth
+      canvas.height = outputHeight
       const context = canvas.getContext('2d')
       if (!context) throw new Error('Image editing is not available in this browser.')
 
-      const size = stageRef.current?.clientWidth || PREVIEW_SIZE
-      const scale = OUTPUT_SIZE / size
-      const imageScale = getFitScale(source.width, source.height, rotation, size) * zoom
+      const imageScale = getFitScale(source.width, source.height, rotation, size.width, size.height) * zoom
       context.fillStyle = '#ffffff'
-      context.fillRect(0, 0, OUTPUT_SIZE, OUTPUT_SIZE)
+      context.fillRect(0, 0, outputWidth, outputHeight)
       context.filter = `brightness(${brightness}%)`
-      context.translate((size / 2 + offset.x) * scale, (size / 2 + offset.y) * scale)
+      context.translate((size.width / 2 + offset.x) * scaleX, (size.height / 2 + offset.y) * scaleY)
       context.rotate((rotation * Math.PI) / 180)
       if (flipped) context.scale(-1, 1)
       context.drawImage(
         image,
-        -(source.width * imageScale * scale) / 2,
-        -(source.height * imageScale * scale) / 2,
-        source.width * imageScale * scale,
-        source.height * imageScale * scale,
+        -(source.width * imageScale * scaleX) / 2,
+        -(source.height * imageScale * scaleY) / 2,
+        source.width * imageScale * scaleX,
+        source.height * imageScale * scaleY,
       )
 
       let blob = null
@@ -218,7 +271,7 @@ export default function ProfilePhotoEditor({ file, busy, onCancel, onSave, onErr
       if (!blob || blob.size > MAX_OUTPUT_FILE_SIZE) {
         throw new Error('The edited image is too large to upload. Reduce the image details or choose a different photo.')
       }
-      await onSave(new File([blob], 'profile-photo.jpg', { type: 'image/jpeg' }))
+      await onSave(new File([blob], outputName, { type: 'image/jpeg' }))
     } catch (error) {
       onError(error.message || 'The edited image could not be prepared. Please try again.')
     } finally {
@@ -229,16 +282,34 @@ export default function ProfilePhotoEditor({ file, busy, onCancel, onSave, onErr
   const controlsDisabled = busy || exporting || !source
 
   return (
-    <section className="profile-photo-editor" aria-label="Edit profile photo">
-      <h3>Crop and edit photo</h3>
+    <section className="image-editor" aria-label={title}>
+      <h3>{title}</h3>
       {loadError ? (
-        <p className="profile-photo-editor-error" role="alert">{loadError}</p>
+        <p className="image-editor-error" role="alert">{loadError}</p>
       ) : (
         <>
-          <p className="profile-photo-editor-hint">Drag the image to position it inside the square crop.</p>
+          <p className="image-editor-hint">Drag the image to position it inside the crop.</p>
+          {errorMessage && <p className="image-editor-error" role="alert">{errorMessage}</p>}
+          {aspectRatios.length > 1 && (
+            <div className="image-editor-ratios" role="group" aria-label="Crop aspect ratio">
+              {aspectRatios.map((option) => (
+                <button
+                  key={option.label}
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => selectAspectRatio(option.value)}
+                  disabled={controlsDisabled}
+                  aria-pressed={aspectRatio === option.value}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          )}
           <div
-            className="profile-photo-crop-stage"
+            className="image-editor-crop-stage"
             ref={stageRef}
+            style={{ aspectRatio: cropRatio }}
             onPointerDown={startDrag}
             onPointerMove={moveImage}
             onPointerUp={stopDrag}
@@ -246,14 +317,14 @@ export default function ProfilePhotoEditor({ file, busy, onCancel, onSave, onErr
             onKeyDown={moveWithKeyboard}
             role="group"
             tabIndex={0}
-            aria-label="Square crop preview. Drag to reposition, or focus and use arrow keys."
+            aria-label="Image crop preview. Drag to reposition, or focus and use arrow keys."
           >
             {source
-              ? <img src={source.url} alt="Profile photo crop preview" style={imageStyle} draggable="false" />
-              : <span className="profile-photo-loading">Preparing preview...</span>}
+              ? <img src={source.url} alt="Image crop preview" style={imageStyle} draggable="false" />
+              : <span className="image-editor-loading">Preparing preview...</span>}
           </div>
-          <div className="profile-photo-editor-controls">
-            <label className="profile-photo-slider">
+          <div className="image-editor-controls">
+            <label className="image-editor-slider">
               <span>Zoom</span>
               <input
                 type="range"
@@ -265,7 +336,7 @@ export default function ProfilePhotoEditor({ file, busy, onCancel, onSave, onErr
                 disabled={controlsDisabled}
               />
             </label>
-            <label className="profile-photo-slider">
+            <label className="image-editor-slider">
               <span>Brightness</span>
               <input
                 type="range"
@@ -278,7 +349,7 @@ export default function ProfilePhotoEditor({ file, busy, onCancel, onSave, onErr
               />
             </label>
           </div>
-          <div className="profile-photo-editor-actions">
+          <div className="image-editor-actions">
             <button type="button" className="secondary-button" onClick={() => rotateImage(-90)} disabled={controlsDisabled}>Rotate left</button>
             <button type="button" className="secondary-button" onClick={() => rotateImage(90)} disabled={controlsDisabled}>Rotate right</button>
             <button
@@ -294,15 +365,15 @@ export default function ProfilePhotoEditor({ file, busy, onCancel, onSave, onErr
           </div>
         </>
       )}
-      <div className="profile-photo-editor-footer">
-        <button type="button" className="text-button" onClick={onCancel} disabled={busy}>Cancel</button>
+      <div className="image-editor-footer">
+        <button type="button" className="text-button" onClick={onCancel} disabled={busy || exporting}>Cancel</button>
         <button
           type="button"
           className="primary-button"
           onClick={saveCrop}
           disabled={controlsDisabled}
         >
-          {busy ? 'Uploading...' : exporting ? 'Preparing...' : 'Save photo'}
+          {busy ? 'Uploading...' : exporting ? 'Preparing...' : 'Use image'}
         </button>
       </div>
     </section>

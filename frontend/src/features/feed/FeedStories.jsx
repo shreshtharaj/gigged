@@ -1,8 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
+import ImageEditor from '../../shared/components/ImageEditor.jsx'
 import { createFeedStory, deleteFeedStory, getFeedStories, getFeedStoryMedia } from './feedApi.js'
 import { isValidMedia, mediaError } from './feedMedia.js'
 
 const IMAGE_STORY_DURATION_MS = 5000
+const STORY_IMAGE_RATIOS = [
+  { label: 'Story 9:16', value: 9 / 16 },
+  { label: 'Original', value: 'original' },
+  { label: 'Square', value: 1 },
+]
 
 function StoryAvatar({ imageUrl, name, className = '' }) {
   return (
@@ -153,6 +159,7 @@ export default function FeedStories({ session }) {
   const fileRef = useRef(null)
   const [groups, setGroups] = useState([])
   const [viewerGroupIndex, setViewerGroupIndex] = useState(null)
+  const [imageToEdit, setImageToEdit] = useState(null)
   const [loading, setLoading] = useState(true)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
@@ -178,8 +185,31 @@ export default function FeedStories({ session }) {
     }
   }, [session.accessToken])
 
+  useEffect(() => {
+    if (!imageToEdit) return undefined
+    function closeEditorOnEscape(event) {
+      if (event.key === 'Escape' && !uploading) setImageToEdit(null)
+    }
+    window.addEventListener('keydown', closeEditorOnEscape)
+    return () => window.removeEventListener('keydown', closeEditorOnEscape)
+  }, [imageToEdit, uploading])
+
   const ownGroup = groups.find((group) => group.mine)
   const otherGroups = groups.filter((group) => !group.mine)
+
+  async function publishStory(file) {
+    setUploading(true)
+    setError('')
+    setNotice('')
+    try {
+      await createFeedStory(session.accessToken, file)
+      setImageToEdit(null)
+      await refreshStories()
+      setNotice('Your story is live for 24 hours.')
+    } finally {
+      setUploading(false)
+    }
+  }
 
   async function addStory(event) {
     const file = event.target.files?.[0]
@@ -191,15 +221,14 @@ export default function FeedStories({ session }) {
       setError(mediaError(file))
       return
     }
-    setUploading(true)
+    if (file.type.startsWith('image/')) {
+      setImageToEdit(file)
+      return
+    }
     try {
-      await createFeedStory(session.accessToken, file)
-      await refreshStories()
-      setNotice('Your story is live for 24 hours.')
+      await publishStory(file)
     } catch (requestError) {
       setError(requestError.message)
-    } finally {
-      setUploading(false)
     }
   }
 
@@ -228,7 +257,7 @@ export default function FeedStories({ session }) {
               </span>
               <span className="feed-story-name">Your story</span>
             </button>
-            <button type="button" className="feed-story-add" onClick={() => fileRef.current?.click()} disabled={uploading} aria-label="Add a story">
+            <button type="button" className="feed-story-add" onClick={() => fileRef.current?.click()} disabled={uploading || Boolean(imageToEdit)} aria-label="Add a story">
               {uploading ? '…' : '+'}
             </button>
           </div>
@@ -256,6 +285,7 @@ export default function FeedStories({ session }) {
           type="file"
           accept="image/jpeg,image/png,video/mp4,video/webm"
           onChange={addStory}
+          disabled={uploading || Boolean(imageToEdit)}
           aria-label="Choose a photo or video for your story"
         />
         {loading && <span className="feed-stories-status">Loading stories...</span>}
@@ -272,6 +302,24 @@ export default function FeedStories({ session }) {
           onDeleted={handleStoryDeleted}
           onError={setError}
         />
+      )}
+      {imageToEdit && (
+        <div className="feed-composer-dialog-backdrop">
+          <section className="feed-composer-dialog image-editor-dialog" role="dialog" aria-modal="true" aria-label="Edit story photo">
+            <ImageEditor
+              file={imageToEdit}
+              busy={uploading}
+              onCancel={() => setImageToEdit(null)}
+              onSave={publishStory}
+              onError={setError}
+              errorMessage={error}
+              aspectRatios={STORY_IMAGE_RATIOS}
+              defaultAspectRatio={9 / 16}
+              outputName="story-photo.jpg"
+              title="Crop and edit story photo"
+            />
+          </section>
+        </div>
       )}
     </>
   )

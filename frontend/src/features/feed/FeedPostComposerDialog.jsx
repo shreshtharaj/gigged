@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
+import ImageEditor from '../../shared/components/ImageEditor.jsx'
 import { createFeedPost } from './feedApi.js'
 import { isValidMedia, mediaError } from './feedMedia.js'
+
+const POST_IMAGE_RATIOS = [
+  { label: 'Original', value: 'original' },
+  { label: 'Square', value: 1 },
+  { label: 'Portrait 4:5', value: 4 / 5 },
+  { label: 'Landscape 16:9', value: 16 / 9 },
+]
 
 function localDateValue(date = new Date()) {
   const month = String(date.getMonth() + 1).padStart(2, '0')
@@ -14,6 +22,7 @@ export default function FeedPostComposerDialog({ session, onClose, onCreated }) 
   const [type, setType] = useState('UPDATE')
   const [eventDate, setEventDate] = useState('')
   const [media, setMedia] = useState(null)
+  const [imageToEdit, setImageToEdit] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -27,14 +36,27 @@ export default function FeedPostComposerDialog({ session, onClose, onCreated }) 
 
   function chooseMedia(event) {
     const file = event.target.files?.[0] || null
+    event.target.value = ''
     setError('')
+    if (!file) return
     if (file && !isValidMedia(file)) {
       setMedia(null)
-      event.target.value = ''
+      setImageToEdit(null)
       setError(mediaError(file))
       return
     }
+    if (file.type.startsWith('image/')) {
+      setMedia(null)
+      setImageToEdit(file)
+      return
+    }
+    setImageToEdit(null)
     setMedia(file)
+  }
+
+  function useEditedImage(file) {
+    setMedia(file)
+    setImageToEdit(null)
   }
 
   async function submit(event) {
@@ -102,10 +124,11 @@ export default function FeedPostComposerDialog({ session, onClose, onCreated }) 
             type="file"
             accept="image/jpeg,image/png,video/mp4,video/webm"
             onChange={chooseMedia}
+            disabled={busy || Boolean(imageToEdit)}
             aria-label="Choose a photo or video"
           />
           <div className="feed-composer-dialog-media">
-            <button type="button" className="secondary-button" onClick={() => fileRef.current?.click()} disabled={busy}>
+            <button type="button" className="secondary-button" onClick={() => fileRef.current?.click()} disabled={busy || Boolean(imageToEdit)}>
               <span aria-hidden="true">＋</span> Add photo or video
             </button>
             {media && (
@@ -115,12 +138,25 @@ export default function FeedPostComposerDialog({ session, onClose, onCreated }) 
               </span>
             )}
           </div>
+          {imageToEdit && (
+            <ImageEditor
+              file={imageToEdit}
+              busy={busy}
+              onCancel={() => setImageToEdit(null)}
+              onSave={useEditedImage}
+              onError={setError}
+              aspectRatios={POST_IMAGE_RATIOS}
+              defaultAspectRatio="original"
+              outputName="feed-photo.jpg"
+              title="Crop and edit post photo"
+            />
+          )}
           <p className="feed-media-hint">JPEG/PNG up to 5 MB · MP4/WebM up to 25 MB</p>
           {error && <p className="feed-error" role="alert">{error}</p>}
           <button
             type="submit"
             className="primary-button"
-            disabled={busy || (!content.trim() && !media) || (type === 'EVENT' && (!content.trim() || !eventDate))}
+            disabled={busy || Boolean(imageToEdit) || (!content.trim() && !media) || (type === 'EVENT' && (!content.trim() || !eventDate))}
           >
             {busy ? 'Sharing...' : 'Share post'}
           </button>
