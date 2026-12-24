@@ -158,7 +158,7 @@ $env:JAVA_TOOL_OPTIONS = '-Duser.timezone=UTC'
 mvn spring-boot:run
 ```
 
-Production deployments must set the database connection, `GIGGED_JWT_SECRET`, and `GIGGED_CORS_ALLOWED_ORIGIN`. Flyway migrations are in [db/migration/](backend/src/main/resources/db/migration/).
+Production deployments must set the database connection, `GIGGED_JWT_SECRET`, and `GIGGED_CORS_ALLOWED_ORIGIN`, and provide durable media storage. The production profile expects object storage by default; set `GIGGED_STORAGE_ENABLED=false` only when `GIGGED_MEDIA_DIRECTORY` and `GIGGED_STORY_MEDIA_DIRECTORY` point to durable mounted storage. Flyway migrations are in [db/migration/](backend/src/main/resources/db/migration/).
 
 The root Docker image activates the `production` profile. It requires `GIGGED_DATABASE_URL`, `GIGGED_DATABASE_USERNAME`, `GIGGED_DATABASE_PASSWORD`, and `GIGGED_CORS_ALLOWED_ORIGIN`; it also requires a persistent Base64-encoded `GIGGED_JWT_SECRET` of at least 32 bytes. The app fails to start if required database settings or the JWT secret are missing. Local Maven runs continue to use the default `postgresql` profile.
 
@@ -191,7 +191,7 @@ Backups are not active until the Railway variables are configured and the reposi
 
 Profile photos are limited to JPEG or PNG files up to 5 MB. Before upload, account settings let users reposition and crop a square avatar, zoom, rotate, flip, and adjust brightness. The edited image is exported as a JPEG; the backend validates the image, resizes it, stores a normalized JPEG under `GIGGED_MEDIA_DIRECTORY` (default: `backend/uploads` when launched from the backend folder), and serves it from `/media/`.
 
-Feed images and videos are also stored in `GIGGED_MEDIA_DIRECTORY`. Feed images are normalized to JPEG; uploaded video formats are MP4 and WebM. Stories accept the same media types and size limits, are visible to signed-in members, appear in the feed for the author and accounts they follow, and expire after 24 hours. Story media is kept outside the public media directory and served through an authenticated endpoint; its directory defaults to a sibling `story-media` folder and can be set with `GIGGED_STORY_MEDIA_DIRECTORY`. The regular media and story-media directories are ignored by Git. Use persistent storage for both directories in deployments; expired story rows/files are cleaned up periodically.
+Feed images and videos are also stored in `GIGGED_MEDIA_DIRECTORY`. Feed images are normalized to JPEG; uploaded video formats are MP4 and WebM. Stories accept the same media types and size limits, are visible to signed-in members, appear in the feed for the author and accounts they follow, and expire after 24 hours. Story media is kept outside the public media directory and served through an authenticated endpoint; its directory defaults to a sibling `story-media` folder and can be set with `GIGGED_STORY_MEDIA_DIRECTORY`. The regular media and story-media directories are ignored by Git. Persist these directories when using local filesystem storage; on Railway, enable the S3-compatible bucket configuration in the deployment guide. Expired story rows/files/objects are cleaned up periodically.
 
 Gemini bio drafting is optional and disabled until a server-side key is configured. Set `GEMINI_API_KEY` in the same shell or hosting environment as the backend; the key is never sent to or stored in the browser. The default model is `gemini-3.5-flash-lite`; override it with `GEMINI_MODEL`. Configure a usage quota for the key in Google AI Studio/Google Cloud. Drafting sends only the artist name, category, city, genres and performance roles to Google. Artists can edit the returned draft before saving it.
 
@@ -215,14 +215,19 @@ The root [Dockerfile](Dockerfile) builds the React frontend and packages it with
    GIGGED_DATABASE_PASSWORD=${{Postgres.PGPASSWORD}}
    GIGGED_JWT_SECRET=<a private Base64-encoded key of at least 32 bytes>
    GIGGED_CORS_ALLOWED_ORIGIN=https://${{RAILWAY_PUBLIC_DOMAIN}}
-   GIGGED_MEDIA_DIRECTORY=/data/uploads
+   GIGGED_STORAGE_ENABLED=true
+   GIGGED_STORAGE_BUCKET=${{GiggedMedia.BUCKET}}
+   GIGGED_STORAGE_ENDPOINT=${{GiggedMedia.ENDPOINT}}
+   GIGGED_STORAGE_REGION=${{GiggedMedia.REGION}}
+   GIGGED_STORAGE_ACCESS_KEY_ID=${{GiggedMedia.ACCESS_KEY_ID}}
+   GIGGED_STORAGE_SECRET_ACCESS_KEY=${{GiggedMedia.SECRET_ACCESS_KEY}}
    ```
 
    Generate a JWT key locally with `node -e "console.log(require('crypto').randomBytes(48).toString('base64'))"` and paste it directly into Railway's variable editor. Never commit it or share it in chat. Set `GEMINI_API_KEY` there only if you want to enable AI bio drafts.
 3. Generate a public domain for the application service. The CORS origin variable above uses Railway's `RAILWAY_PUBLIC_DOMAIN`; alternatively, set it to the exact `https://` URL Railway assigns.
-4. Attach a Railway volume to the application service at `/data`. This preserves uploaded profile photos and feed media across deployments. Railway's PostgreSQL service persists database records separately.
+4. Create a Railway bucket named `GiggedMedia`, then link its `BUCKET`, `ENDPOINT`, `REGION`, `ACCESS_KEY_ID`, and `SECRET_ACCESS_KEY` variables to the application service as shown above. Replace `GiggedMedia` in the variable references if you choose another bucket service name. The bucket is private; the application proxies public feed/profile media and authenticated story media through its own endpoints. No application volume is needed for uploads. PostgreSQL persists its own records separately.
 
-Railway routes traffic to the container's `PORT`; health checks use `/actuator/health`. The PostgreSQL connection settings also support Railway's `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, and `PGPASSWORD` variables directly.
+Railway routes traffic to the container's `PORT`; health checks use `/actuator/health`. The PostgreSQL connection settings also support Railway's `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, and `PGPASSWORD` variables directly. On the Free plan, the bucket has a 10 GB limit and the included monthly usage credit may be exhausted; services stop until the next cycle if that happens. Uploaded media stored in the bucket is not included in the local-filesystem backup job described above.
 
 ## Code organization
 

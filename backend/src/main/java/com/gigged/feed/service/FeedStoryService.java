@@ -12,7 +12,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -88,7 +87,7 @@ public class FeedStoryService {
         FeedStory story = storyRepository.findById(storyId)
                 .filter(activeStory -> activeStory.getExpiresAt().isAfter(Instant.now()))
                 .orElseThrow(() -> storyNotFound());
-        return new StoryMedia(mediaStorageService.getStoryMediaPath(story.getMediaKey()), story.getMediaType());
+        return new StoryMedia(mediaStorageService.readStoryMedia(story.getMediaKey()), story.getMediaType());
     }
 
     @Scheduled(fixedDelay = 900_000)
@@ -133,6 +132,6 @@ public class FeedStoryService {
         }
     }
 
-    public record StoryMedia(Path path, String contentType) {
+    public record StoryMedia(byte[] content, String contentType) {
     }
 }

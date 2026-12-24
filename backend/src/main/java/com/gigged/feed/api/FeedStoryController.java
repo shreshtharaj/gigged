@@ -2,8 +2,6 @@ package com.gigged.feed.api;
 
 import com.gigged.feed.service.FeedStoryService;
 import com.gigged.identity.model.UserAccount;
-import org.springframework.core.io.FileSystemResource;
-import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -44,7 +42,7 @@ public class FeedStoryController {
     }
 
     @GetMapping("/{storyId}/media")
-    public ResponseEntity<Resource> media(
+    public ResponseEntity<byte[]> media(
             @AuthenticationPrincipal UserAccount user,
             @PathVariable UUID storyId
     ) {
@@ -53,7 +51,7 @@ public class FeedStoryController {
                 .contentType(MediaType.parseMediaType(storyMedia.contentType()))
                 .cacheControl(CacheControl.noStore())
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline")
-                .body(new FileSystemResource(storyMedia.path()));
+                .body(storyMedia.content());
     }
 
     @DeleteMapping("/{storyId}")

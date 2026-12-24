@@ -2,6 +2,7 @@ package com.gigged.feed;
 
 import com.gigged.common.error.ApiException;
 import com.gigged.feed.service.FeedMediaStorageService;
+import com.gigged.media.ObjectStorageService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.web.MockMultipartFile;
@@ -15,6 +16,12 @@ import java.nio.file.Path;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class FeedMediaStorageServiceTest {
     @TempDir
@@ -74,6 +81,36 @@ class FeedMediaStorageServiceTest {
         assertTrue(Files.exists(storyPath));
         service.deleteStoryMedia(story.key());
         assertTrue(Files.notExists(storyPath));
+    }
+
+    @Test
+    void storesFeedAndStoryMediaInConfiguredObjectStorage() throws Exception {
+        ByteArrayOutputStream imageBytes = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(24, 16, BufferedImage.TYPE_INT_RGB), "png", imageBytes);
+        ObjectStorageService objectStorage = mock(ObjectStorageService.class);
+        when(objectStorage.isEnabled()).thenReturn(true);
+        FeedMediaStorageService service = new FeedMediaStorageService(
+                tempDirectory.resolve("public").toString(),
+                tempDirectory.resolve("private").toString(),
+                objectStorage
+        );
+
+        FeedMediaStorageService.StoredMedia post = service.store(new MockMultipartFile(
+                "media", "post.png", "image/png", imageBytes.toByteArray()));
+        FeedMediaStorageService.StoredStoryMedia story = service.storeStory(new MockMultipartFile(
+                "media", "story.png", "image/png", imageBytes.toByteArray()));
+        byte[] storyContent = new byte[]{1, 2, 3};
+        when(objectStorage.get("stories/" + story.key()))
+                .thenReturn(new ObjectStorageService.StoredObject(storyContent, "image/jpeg"));
+
+        assertArrayEquals(storyContent, service.readStoryMedia(story.key()));
+        service.delete(post.url());
+        service.deleteStoryMedia(story.key());
+
+        verify(objectStorage).put(eq("media/" + post.url().substring("/media/".length())), any(byte[].class), eq("image/jpeg"));
+        verify(objectStorage).put(eq("stories/" + story.key()), any(byte[].class), eq("image/jpeg"));
+        verify(objectStorage).delete("media/" + post.url().substring("/media/".length()));
+        verify(objectStorage).delete("stories/" + story.key());
     }
 
     private FeedMediaStorageService storageService() {

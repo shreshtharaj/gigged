@@ -1,6 +1,8 @@
 package com.gigged.identity.profile;
 
 import com.gigged.common.error.ApiException;
+import com.gigged.media.ObjectStorageService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -13,6 +15,7 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -29,14 +32,26 @@ public class ProfileImageStorageService {
     private static final int MAX_OUTPUT_DIMENSION = 1200;
 
     private final Path uploadDirectory;
+    private final ObjectStorageService objectStorage;
+
+    @Autowired
+    public ProfileImageStorageService(
+            @Value("${gigged.media.directory:uploads}") String uploadDirectory,
+            ObjectStorageService objectStorage
+    ) {
+        this.uploadDirectory = Path.of(uploadDirectory).toAbsolutePath().normalize();
+        this.objectStorage = objectStorage;
+        if (objectStorage == null || !objectStorage.isEnabled()) {
+            try {
+                Files.createDirectories(this.uploadDirectory);
+            } catch (IOException exception) {
+                throw new IllegalStateException("The profile media directory could not be initialized.", exception);
+            }
+        }
+    }
 
     public ProfileImageStorageService(@Value("${gigged.media.directory:uploads}") String uploadDirectory) {
-        this.uploadDirectory = Path.of(uploadDirectory).toAbsolutePath().normalize();
-        try {
-            Files.createDirectories(this.uploadDirectory);
-        } catch (IOException exception) {
-            throw new IllegalStateException("The profile media directory could not be initialized.", exception);
-        }
+        this(uploadDirectory, null);
     }
 
     public String store(UUID userId, MultipartFile upload) {
@@ -56,7 +71,12 @@ public class ProfileImageStorageService {
         }
 
         BufferedImage resized = resize(image);
-        Path target = uploadDirectory.resolve(userId + ".jpg").normalize();
+        String fileName = userId + ".jpg";
+        if (objectStorage != null && objectStorage.isEnabled()) {
+            objectStorage.put("media/" + fileName, toJpegBytes(resized), "image/jpeg");
+            return "/media/" + fileName + "?v=" + System.currentTimeMillis();
+        }
+        Path target = uploadDirectory.resolve(fileName).normalize();
         if (!target.startsWith(uploadDirectory)) {
             throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "PROFILE_IMAGE_STORAGE_FAILED", "The profile image could not be saved.");
         }
@@ -84,6 +104,17 @@ public class ProfileImageStorageService {
 
     public Path getUploadDirectory() {
         return uploadDirectory;
+    }
+
+    private byte[] toJpegBytes(BufferedImage image) {
+        try (ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            if (!ImageIO.write(image, "jpg", output)) {
+                throw new IOException("No JPEG writer is available.");
+            }
+            return output.toByteArray();
+        } catch (IOException exception) {
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "PROFILE_IMAGE_STORAGE_FAILED", "The profile image could not be saved.");
+        }
     }
 
     private BufferedImage decode(byte[] bytes, String contentType) throws IOException {

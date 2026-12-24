@@ -1,6 +1,8 @@
 package com.gigged.feed.service;
 
 import com.gigged.common.error.ApiException;
+import com.gigged.media.ObjectStorageService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -33,12 +35,16 @@ public class FeedMediaStorageService {
 
     private final Path uploadDirectory;
     private final Path storyDirectory;
+    private final ObjectStorageService objectStorage;
 
+    @Autowired
     public FeedMediaStorageService(
             @Value("${gigged.media.directory:uploads}") String uploadDirectory,
-            @Value("${gigged.story-media.directory:}") String storyDirectory
+            @Value("${gigged.story-media.directory:}") String storyDirectory,
+            ObjectStorageService objectStorage
     ) {
         this.uploadDirectory = Path.of(uploadDirectory).toAbsolutePath().normalize();
+        this.objectStorage = objectStorage;
         this.storyDirectory = storyDirectory.isBlank()
                 ? this.uploadDirectory.resolveSibling("story-media")
                 : Path.of(storyDirectory).toAbsolutePath().normalize();
@@ -46,12 +52,18 @@ public class FeedMediaStorageService {
                 || this.uploadDirectory.startsWith(this.storyDirectory)) {
             throw new IllegalArgumentException("Story media must be stored outside the public media directory.");
         }
-        try {
-            Files.createDirectories(this.uploadDirectory);
-            Files.createDirectories(this.storyDirectory);
-        } catch (IOException exception) {
-            throw new IllegalStateException("The feed media directory could not be initialized.", exception);
+        if (objectStorage == null || !objectStorage.isEnabled()) {
+            try {
+                Files.createDirectories(this.uploadDirectory);
+                Files.createDirectories(this.storyDirectory);
+            } catch (IOException exception) {
+                throw new IllegalStateException("The feed media directory could not be initialized.", exception);
+            }
         }
+    }
+
+    public FeedMediaStorageService(String uploadDirectory, String storyDirectory) {
+        this(uploadDirectory, storyDirectory, null);
     }
 
     public StoredMedia store(MultipartFile upload) {
@@ -123,8 +135,27 @@ public class FeedMediaStorageService {
         return path;
     }
 
+    public byte[] readStoryMedia(String mediaKey) {
+        Path path = storyPath(mediaKey);
+        if (objectStorage != null && objectStorage.isEnabled()) {
+            return objectStorage.get("stories/" + mediaKey).content();
+        }
+        if (!Files.isRegularFile(path)) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "STORY_MEDIA_NOT_FOUND", "Story media was not found.");
+        }
+        try {
+            return Files.readAllBytes(path);
+        } catch (IOException exception) {
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "STORY_MEDIA_READ_FAILED", "The story media could not be read.");
+        }
+    }
+
     public void deleteStoryMedia(String mediaKey) {
         Path path = storyPath(mediaKey);
+        if (objectStorage != null && objectStorage.isEnabled()) {
+            objectStorage.delete("stories/" + mediaKey);
+            return;
+        }
         try {
             Files.deleteIfExists(path);
         } catch (IOException exception) {
@@ -145,6 +176,10 @@ public class FeedMediaStorageService {
         if (!target.startsWith(uploadDirectory)) {
             throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "FEED_MEDIA_DELETE_FAILED", "The feed media could not be removed.");
         }
+        if (objectStorage != null && objectStorage.isEnabled()) {
+            objectStorage.delete("media/" + fileName);
+            return;
+        }
         try {
             Files.deleteIfExists(target);
         } catch (IOException exception) {
@@ -155,6 +190,15 @@ public class FeedMediaStorageService {
     private StoredMedia storeImage(BufferedImage source) throws IOException {
         BufferedImage resized = resize(source);
         String fileName = UUID.randomUUID() + ".jpg";
+        byte[] jpegBytes = toJpegBytes(
+                resized,
+                "FEED_MEDIA_STORAGE_FAILED",
+                "The feed media could not be saved."
+        );
+        if (objectStorage != null && objectStorage.isEnabled()) {
+            objectStorage.put("media/" + fileName, jpegBytes, "image/jpeg");
+            return new StoredMedia("/media/" + fileName, "image/jpeg");
+        }
         Path target = uploadDirectory.resolve(fileName).normalize();
         if (!target.startsWith(uploadDirectory)) {
             throw storageFailure();
@@ -162,9 +206,7 @@ public class FeedMediaStorageService {
         Path temporaryFile = null;
         try {
             temporaryFile = Files.createTempFile(uploadDirectory, "feed-", ".jpg");
-            if (!ImageIO.write(resized, "jpg", temporaryFile.toFile())) {
-                throw new IOException("No JPEG writer is available.");
-            }
+            Files.write(temporaryFile, jpegBytes);
             Files.move(temporaryFile, target, StandardCopyOption.REPLACE_EXISTING);
             return new StoredMedia("/media/" + fileName, "image/jpeg");
         } catch (IOException exception) {
@@ -175,6 +217,10 @@ public class FeedMediaStorageService {
 
     private StoredMedia storeBytes(byte[] bytes, String extension, String contentType) throws IOException {
         String fileName = UUID.randomUUID() + extension;
+        if (objectStorage != null && objectStorage.isEnabled()) {
+            objectStorage.put("media/" + fileName, bytes, contentType);
+            return new StoredMedia("/media/" + fileName, contentType);
+        }
         Path target = uploadDirectory.resolve(fileName).normalize();
         if (!target.startsWith(uploadDirectory)) {
             throw storageFailure();
@@ -193,7 +239,11 @@ public class FeedMediaStorageService {
 
     private StoredStoryMedia storeStoryImage(BufferedImage source) {
         BufferedImage resized = resize(source);
-        return writeStoryBytes(toJpegBytes(resized), ".jpg", "image/jpeg");
+        return writeStoryBytes(
+                toJpegBytes(resized, "STORY_MEDIA_STORAGE_FAILED", "The story media could not be saved."),
+                ".jpg",
+                "image/jpeg"
+        );
     }
 
     private StoredStoryMedia storeStoryBytes(byte[] bytes, String extension, String contentType) {
@@ -202,6 +252,10 @@ public class FeedMediaStorageService {
 
     private StoredStoryMedia writeStoryBytes(byte[] bytes, String extension, String contentType) {
         String fileName = UUID.randomUUID() + extension;
+        if (objectStorage != null && objectStorage.isEnabled()) {
+            objectStorage.put("stories/" + fileName, bytes, contentType);
+            return new StoredStoryMedia(fileName, contentType);
+        }
         Path target = storyDirectory.resolve(fileName).normalize();
         if (!target.startsWith(storyDirectory)) {
             throw storageFailure();
@@ -218,14 +272,14 @@ public class FeedMediaStorageService {
         }
     }
 
-    private byte[] toJpegBytes(BufferedImage image) {
+    private byte[] toJpegBytes(BufferedImage image, String errorCode, String errorMessage) {
         try (ByteArrayOutputStream output = new ByteArrayOutputStream()) {
             if (!ImageIO.write(image, "jpg", output)) {
                 throw new IOException("No JPEG writer is available.");
             }
             return output.toByteArray();
         } catch (IOException exception) {
-            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "STORY_MEDIA_STORAGE_FAILED", "The story media could not be saved.");
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, errorCode, errorMessage);
         }
     }
 
