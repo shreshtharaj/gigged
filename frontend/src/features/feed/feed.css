@@ -837,16 +837,16 @@
 }
 
 .feed-post-media {
+  display: block;
   width: 100%;
   height: auto;
   max-height: min(78vh, 760px);
   max-height: min(78svh, 760px);
-  aspect-ratio: 4 / 5;
   margin: 0;
   border: 0;
   border-radius: 0;
   background: #070b14;
-  object-fit: cover;
+  object-fit: contain;
 }
 
 .feed-post-copy {
@@ -894,7 +894,12 @@
   .feed-workspace {
     width: 100vw;
     max-width: none;
-    margin-left: calc(50% - 50vw);
+    margin: 0 calc(50% - 50vw);
+  }
+
+  .feed-workspace > .feed-post-list {
+    margin-right: 0;
+    margin-left: 0;
   }
 
   .feed-stories {
@@ -951,8 +956,9 @@
   }
 
   .feed-post-media {
-    height: min(125vw, 78svh);
-    max-height: none;
+    width: 100%;
+    height: auto;
+    max-height: 78svh;
   }
 
   .feed-post-header {

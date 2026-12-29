@@ -7,7 +7,7 @@ const POST_IMAGE_RATIOS = [
   { label: 'Original', value: 'original' },
   { label: 'Square', value: 1 },
   { label: 'Portrait 4:5', value: 4 / 5 },
-  { label: 'Landscape 16:9', value: 16 / 9 },
+  { label: 'Landscape 1.91:1', value: 1.91 },
 ]
 
 function localDateValue(date = new Date()) {
@@ -146,7 +146,7 @@ export default function FeedPostComposerDialog({ session, onClose, onCreated }) 
               onSave={useEditedImage}
               onError={setError}
               aspectRatios={POST_IMAGE_RATIOS}
-              defaultAspectRatio="original"
+              defaultAspectRatio={4 / 5}
               outputName="feed-photo.jpg"
               title="Crop and edit post photo"
             />
