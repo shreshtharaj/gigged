@@ -10,6 +10,7 @@ import ArtistBookings from '../booking/ArtistBookings.jsx'
 import MessageCenter from '../messaging/MessageCenter.jsx'
 import FeedWorkspace from '../feed/FeedWorkspace.jsx'
 import FeedPostComposerDialog from '../feed/FeedPostComposerDialog.jsx'
+import ProfilePostGrid from '../feed/ProfilePostGrid.jsx'
 import { getFeed, getFollowSummary } from '../feed/feedApi.js'
 import './artist.css'
 
@@ -270,18 +271,7 @@ function ArtistProfileDashboard({ session, applicationGigId, onProfileLoaded, on
               <p>Use the + button on your profile to share a performance, rehearsal or collaboration update.</p>
             </div>
           ) : (
-            <div className="artist-profile-post-grid">
-              {posts.map((post) => (
-                <article key={post.id} className="artist-profile-post">
-                  {post.mediaUrl
-                    ? post.mediaType?.startsWith('video/')
-                      ? <video src={post.mediaUrl} controls preload="metadata" />
-                      : <img src={post.mediaUrl} alt={post.content || 'My post'} />
-                    : <div className="artist-profile-text-post">{post.content}</div>}
-                  {post.mediaUrl && post.content && <p>{post.content}</p>}
-                </article>
-              ))}
-            </div>
+            <ProfilePostGrid posts={posts} />
           )}
         </div>
       )}
