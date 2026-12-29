@@ -134,6 +134,34 @@ export default function ArtistProfileEditor({
 
   async function submit(event) {
     event.preventDefault()
+    const requiredFields = [
+      ['displayName', 'Enter your artist or act name.'],
+      ['username', 'Enter a username.'],
+      ['category', 'Enter a primary category.'],
+      ['city', 'Enter your city.'],
+      ['bio', 'Write a short bio before saving.'],
+    ]
+    const firstMissing = requiredFields.find(([name]) => !String(form[name] ?? '').trim())
+    if (firstMissing) {
+      const [name, message] = firstMissing
+      setError(message)
+      event.currentTarget.elements[name]?.focus()
+      return
+    }
+
+    const username = form.username.trim().replace(/^@/, '').toLowerCase()
+    if (username.length < 3 || username.length > 30 || !/^[A-Za-z0-9][A-Za-z0-9._]{1,28}[A-Za-z0-9]$/.test(username)) {
+      setError('Username must be 3–30 characters and start and end with a letter or number.')
+      event.currentTarget.elements.username?.focus()
+      return
+    }
+
+    if (form.travelRadiusKm !== '' && (!Number.isFinite(Number(form.travelRadiusKm)) || Number(form.travelRadiusKm) < 0 || Number(form.travelRadiusKm) > 1000)) {
+      setError('Travel radius must be between 0 and 1000 km.')
+      event.currentTarget.elements.travelRadiusKm?.focus()
+      return
+    }
+
     setSaving(true)
     setError('')
     setNotice('')
@@ -145,7 +173,7 @@ export default function ArtistProfileEditor({
     }
 
     const payload = {
-      username: form.username,
+      username,
       displayName: form.displayName,
       category: form.category,
       city: form.city,
@@ -194,7 +222,7 @@ export default function ArtistProfileEditor({
       {error && <p className="workspace-error" role="alert">{error}</p>}
       {notice && <p className="workspace-success" role="status">{notice}</p>}
 
-      <form className="artist-profile-form" onSubmit={submit}>
+      <form className="artist-profile-form" onSubmit={submit} noValidate>
         <div className="artist-form-grid">
           <label className="artist-field">
             <span>Artist or act name</span>
