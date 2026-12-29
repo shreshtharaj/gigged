@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { registerAccount, revokeSession, signIn, verifyRoleAccess } from './authApi.js'
+import { registerAccount, requestLoginOtp, revokeSession, signIn, verifyOtp, verifyRoleAccess } from './authApi.js'
 
 const sessionExpiredMessage = 'Your session expired. Please sign in again.'
 const sessionStorageKey = 'gigged.session'
@@ -38,38 +38,74 @@ export default function useAuth() {
     return () => window.removeEventListener('gigged:session-expired', expireSession)
   }, [])
 
+  async function finishAuthentication(result, registration) {
+    await verifyRoleAccess(result.user.role, result.accessToken)
+    if (registration && result.user.role === 'ARTIST') {
+      window.localStorage.setItem(profileSetupStorageKey(result.user.id), 'true')
+    }
+    const requiresArtistProfileSetup = result.user.role === 'ARTIST'
+      && window.localStorage.getItem(profileSetupStorageKey(result.user.id)) === 'true'
+    const authenticatedSession = requiresArtistProfileSetup
+      ? { ...result, requiresArtistProfileSetup: true }
+      : result
+    window.sessionStorage.setItem(sessionStorageKey, JSON.stringify(authenticatedSession))
+    setSession(authenticatedSession)
+    return { ok: true }
+  }
+
   async function authenticate(credentials) {
     setBusy(true)
     setNotice('')
     setSessionExpired(false)
     try {
-      const result = credentials.mode === 'register'
-        ? await registerAccount({
-            name: credentials.name,
-            email: credentials.email,
-            password: credentials.password,
-            role: credentials.role,
-          })
-        : await signIn({ email: credentials.email, password: credentials.password })
-
-      await verifyRoleAccess(result.user.role, result.accessToken)
-      if (credentials.mode === 'register' && result.user.role === 'ARTIST') {
-        window.localStorage.setItem(profileSetupStorageKey(result.user.id), 'true')
-      }
-      const requiresArtistProfileSetup = result.user.role === 'ARTIST'
-        && window.localStorage.getItem(profileSetupStorageKey(result.user.id)) === 'true'
-      const authenticatedSession = requiresArtistProfileSetup
-        ? { ...result, requiresArtistProfileSetup: true }
-        : result
-      window.sessionStorage.setItem(sessionStorageKey, JSON.stringify(authenticatedSession))
-      setSession(authenticatedSession)
-      return { ok: true }
+      const result = await signIn({ email: credentials.email, password: credentials.password })
+      return await finishAuthentication(result, false)
     } catch (error) {
       return {
         ok: false,
         message: error.message,
         fieldErrors: error.fieldErrors || {},
       }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function requestOtp(credentials) {
+    setBusy(true)
+    setNotice('')
+    setSessionExpired(false)
+    try {
+      const challenge = credentials.mode === 'register'
+        ? await registerAccount({
+            name: credentials.name,
+            email: credentials.email,
+            phoneNumber: credentials.phoneNumber || null,
+            password: credentials.password,
+            role: credentials.role,
+            channel: credentials.channel,
+          })
+        : await requestLoginOtp({
+            channel: credentials.channel,
+            identifier: credentials.channel === 'EMAIL' ? credentials.email : credentials.phoneNumber,
+          })
+      return { ok: true, challenge }
+    } catch (error) {
+      return { ok: false, message: error.message, fieldErrors: error.fieldErrors || {} }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function completeOtp(verificationId, code, registration) {
+    setBusy(true)
+    setNotice('')
+    setSessionExpired(false)
+    try {
+      const result = await verifyOtp(verificationId, code)
+      return await finishAuthentication(result, registration)
+    } catch (error) {
+      return { ok: false, message: error.message, fieldErrors: error.fieldErrors || {} }
     } finally {
       setBusy(false)
     }
@@ -98,5 +134,5 @@ export default function useAuth() {
     setSession(updatedSession)
   }
 
-  return { session, busy, notice, sessionExpired, authenticate, signOut, completeArtistProfileSetup }
+  return { session, busy, notice, sessionExpired, authenticate, requestOtp, completeOtp, signOut, completeArtistProfileSetup }
 }

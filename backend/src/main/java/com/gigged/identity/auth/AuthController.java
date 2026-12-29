@@ -22,13 +22,23 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<AuthDtos.AuthResponse> register(@Valid @RequestBody AuthDtos.RegisterRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
+    public ResponseEntity<AuthDtos.OtpChallengeResponse> register(@Valid @RequestBody AuthDtos.RegisterRequest request) {
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(authService.register(request));
     }
 
     @PostMapping("/login")
     public AuthDtos.AuthResponse login(@Valid @RequestBody AuthDtos.LoginRequest request) {
         return authService.login(request);
+    }
+
+    @PostMapping("/otp/login")
+    public ResponseEntity<AuthDtos.OtpChallengeResponse> requestLoginOtp(@Valid @RequestBody AuthDtos.OtpRequest request) {
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(authService.requestLoginOtp(request));
+    }
+
+    @PostMapping("/otp/verify")
+    public AuthDtos.AuthResponse verifyOtp(@Valid @RequestBody AuthDtos.OtpVerifyRequest request) {
+        return authService.verifyOtp(request);
     }
 
     @GetMapping("/me")

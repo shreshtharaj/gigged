@@ -1,0 +1,2 @@
+ALTER TABLE otp_challenges
+    ADD COLUMN consumed BOOLEAN NOT NULL DEFAULT FALSE;

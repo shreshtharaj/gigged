@@ -53,14 +53,14 @@ class UserProfileIntegrationTest extends IsolatedPostgresIntegrationTest {
 
     @Test
     void accountCanUpdateNameAndUploadPublicProfilePhoto() throws Exception {
-        MvcResult registration = mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"name":"Profile Owner","email":"profile-%s@example.com","password":"gigged-pass-123","role":"ARTIST"}
-                                """.formatted(UUID.randomUUID())))
-                .andExpect(status().isCreated())
-                .andReturn();
-        JsonNode registered = objectMapper.readTree(registration.getResponse().getContentAsString());
+        JsonNode registered = com.gigged.testsupport.AuthRegistrationTestSupport.registerAndVerify(
+                mockMvc,
+                objectMapper,
+                "Profile Owner",
+                "profile-" + UUID.randomUUID() + "@example.com",
+                "gigged-pass-123",
+                "ARTIST"
+        );
         String token = registered.get("accessToken").asText();
         String userId = registered.get("user").get("id").asText();
         uploadedImage = MEDIA_DIRECTORY.resolve(userId + ".jpg").toAbsolutePath().normalize();

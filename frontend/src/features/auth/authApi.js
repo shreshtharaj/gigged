@@ -18,6 +18,20 @@ export function signIn(credentials) {
   })
 }
 
+export function requestLoginOtp(request) {
+  return apiRequest('/api/auth/otp/login', {
+    method: 'POST',
+    body: jsonBody(request),
+  })
+}
+
+export function verifyOtp(verificationId, code) {
+  return apiRequest('/api/auth/otp/verify', {
+    method: 'POST',
+    body: jsonBody({ verificationId, code }),
+  })
+}
+
 export function verifyRoleAccess(role, accessToken) {
   return apiRequest(`/api/${role.toLowerCase()}/area`, {
     headers: { Authorization: `Bearer ${accessToken}` },

@@ -32,6 +32,15 @@ public class UserAccount implements UserDetails {
     @Column(nullable = false, length = 254)
     private String email;
 
+    @Column(name = "phone_number", length = 16)
+    private String phoneNumber;
+
+    @Column(name = "email_verified", nullable = false)
+    private boolean emailVerified = true;
+
+    @Column(name = "phone_verified", nullable = false)
+    private boolean phoneVerified;
+
     @Column(name = "profile_image_url", length = 500)
     private String profileImageUrl;
 
@@ -53,6 +62,13 @@ public class UserAccount implements UserDetails {
         this.email = email;
         this.passwordHash = passwordHash;
         this.role = role;
+    }
+
+    public UserAccount(String name, String email, String phoneNumber, String passwordHash, Role role, boolean emailVerified, boolean phoneVerified) {
+        this(name, email, passwordHash, role);
+        this.phoneNumber = phoneNumber;
+        this.emailVerified = emailVerified;
+        this.phoneVerified = phoneVerified;
     }
 
     @PrePersist
@@ -84,6 +100,18 @@ public class UserAccount implements UserDetails {
 
     public String getEmail() {
         return email;
+    }
+
+    public String getPhoneNumber() {
+        return phoneNumber;
+    }
+
+    public boolean isEmailVerified() {
+        return emailVerified;
+    }
+
+    public boolean isPhoneVerified() {
+        return phoneVerified;
     }
 
     public Role getRole() {
