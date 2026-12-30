@@ -69,7 +69,7 @@ public class SecurityConfig {
                                         }
                                         authorize
                                                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                                                        .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login", "/api/auth/otp/login", "/api/auth/otp/verify").permitAll()
+                                                        .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
                                                         .requestMatchers(HttpMethod.GET, "/media/**").permitAll()
                                                         .requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**", "/favicon.ico").permitAll()
                                                         .requestMatchers("/actuator/health", "/actuator/info", "/api/docs/**", "/api/docs/ui/**").permitAll()

@@ -123,9 +123,6 @@
 .role-icon { display: grid; width: 26px; height: 26px; place-items: center; border-radius: 50%; color: #79472f; font-family: var(--serif); font-size: 15px; background: #f3dfc5; }
 .host-icon { color: #214f42; background: #dce8df; }
 
-.auth-method-switch { display: flex; gap: 8px; margin: 0 0 17px; }
-.auth-method-switch button { min-height: 38px; padding: 0 13px; border: 1px solid var(--line); border-radius: 3px; color: #64655d; font-size: 11px; background: var(--white); }
-.auth-method-switch button.selected { border-color: var(--green); color: var(--green-dark); background: #eff4ef; }
 .field { display: block; margin-bottom: 15px; }
 .field > span { display: block; margin-bottom: 7px; color: #45473f; font-size: 12px; font-weight: 600; }
 .field input { display: block; width: 100%; height: 45px; padding: 0 12px; border: 1px solid #d9d9cf; border-radius: 3px; color: var(--ink); font-size: 13px; background: #fff; transition: border-color 140ms ease, box-shadow 140ms ease; }
@@ -134,10 +131,6 @@
 .field input[aria-invalid='true'] { border-color: #b94d3c; }
 .field-error { display: block; margin-top: 5px; color: #a63e31; font-size: 11px; }
 .form-notice { margin: 3px 0 12px; padding: 10px 12px; border-left: 3px solid #b94d3c; color: #87392f; font-size: 12px; line-height: 1.5; background: #fbefeb; }
-.auth-status { margin: 3px 0 12px; padding: 10px 12px; border-left: 3px solid var(--green); color: var(--green-dark); font-size: 12px; line-height: 1.5; background: #eff4ef; }
-.auth-help { display: block; margin-top: 5px; color: #77786f; font-size: 10px; }
-.auth-resend-button { display: block; margin: 0 0 10px; padding: 3px 0; border: 0; color: var(--green); font-size: 11px; text-decoration: underline; background: transparent; }
-.auth-resend-button:disabled { opacity: .6; }
 
 .submit-button { display: flex; width: 100%; min-height: 48px; align-items: center; justify-content: space-between; margin-top: 7px; padding: 0 15px; border: 0; border-radius: 3px; color: #fffefa; font-size: 13px; font-weight: 600; background: var(--green); transition: background 150ms ease, transform 150ms ease; }
 .submit-button:hover:not(:disabled) { transform: translateY(-1px); background: var(--green-dark); }

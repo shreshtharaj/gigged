@@ -135,9 +135,14 @@ class ArtistProfileIntegrationTest extends IsolatedPostgresIntegrationTest {
 
     private String register(String role) throws Exception {
         String email = "%s-%s@example.com".formatted(role.toLowerCase(), UUID.randomUUID());
-        return com.gigged.testsupport.AuthRegistrationTestSupport
-                .registerAndVerify(mockMvc, objectMapper, "Test " + role, email, "gigged-pass-123", role)
-                .get("accessToken").asText();
+        MvcResult result = mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Test %s","email":"%s","password":"gigged-pass-123","role":"%s"}
+                                """.formatted(role, email, role)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
     }
 
     private MvcResult createProfile(String token, String profileJson) throws Exception {

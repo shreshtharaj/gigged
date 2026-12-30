@@ -35,23 +35,6 @@ if (-not $dbEntry) {
   throw 'GIGGED_DATABASE_PASSWORD was not found in .env.properties.'
 }
 $env:GIGGED_DATABASE_PASSWORD = $dbEntry.Substring('GIGGED_DATABASE_PASSWORD='.Length)
-$mailKeys = @(
-  'SPRING_MAIL_HOST',
-  'SPRING_MAIL_PORT',
-  'SPRING_MAIL_USERNAME',
-  'SPRING_MAIL_PASSWORD',
-  'SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH',
-  'SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE',
-  'GIGGED_OTP_EMAIL_FROM'
-)
-foreach ($key in $mailKeys) {
-  $entry = Get-Content -LiteralPath $dbFile |
-    Where-Object { $_ -match "^$([regex]::Escape($key))=(.*)$" } |
-    Select-Object -First 1
-  if ($entry) {
-    Set-Item -Path "Env:$key" -Value $entry.Substring($key.Length + 1)
-  }
-}
 $jwtKeyPath = Join-Path $env:LOCALAPPDATA 'Gigged\jwt.secret'
 if (-not (Test-Path -LiteralPath $jwtKeyPath)) {
   New-Item -ItemType Directory -Force -Path (Split-Path -Parent $jwtKeyPath) | Out-Null
@@ -68,7 +51,7 @@ $env:JAVA_TOOL_OPTIONS = '-Duser.timezone=UTC'
 mvn spring-boot:run
 ```
 
-The local Compose database uses the `gigged` database and username. The first run creates a random password in the ignored root `.env.properties` file; later runs load that same value so it stays aligned with the persistent database volume. Local SMTP settings in this file are also loaded at each terminal startup, and the VS Code Java launch configuration reads the same file. Keep it local and do not commit its credentials or reuse them in deployed environments. On another computer, create a new local database password, or transfer an existing password only through a private password manager/secure channel if you are also restoring the matching database data. An existing PostgreSQL volume keeps its previously initialized password; changing the environment variable alone does not rotate that stored password. Older commits contained a fixed local-only password, which remains in Git history; never reuse it, and rotate any database password if it was used by a database reachable beyond localhost.
+The local Compose database uses the `gigged` database and username. The first run creates a random password in the ignored root `.env.properties` file; later runs load that same value so it stays aligned with the persistent database volume. Keep this file local and do not commit, paste, or reuse its password in deployed environments. On another computer, create a new local database password, or transfer an existing password only through a private password manager/secure channel if you are also restoring the matching database data. An existing PostgreSQL volume keeps its previously initialized password; changing the environment variable alone does not rotate that stored password. Older commits contained a fixed local-only password, which remains in Git history; never reuse it, and rotate any database password if it was used by a database reachable beyond localhost.
 
 The API starts at `http://localhost:8080`. The startup command saves a randomly generated JWT signing key outside the repository in your local Windows application data directory and reuses it on later backend starts. Access tokens still expire after one hour. If the key file is deleted or replaced, existing tokens become invalid. Do not use this local key in a deployed environment; configure a separate secret through the hosting provider.
 
@@ -109,10 +92,8 @@ Open `http://localhost:5173`. Vite proxies `/api` requests and public `/media` p
 
 | Method | Route | Access |
 |---|---|---|
-| POST | `/api/auth/register` | Public; starts OTP verification for HOST or ARTIST signup |
+| POST | `/api/auth/register` | Public; HOST or ARTIST only |
 | POST | `/api/auth/login` | Public |
-| POST | `/api/auth/otp/login` | Public; sends an OTP to a verified email address or phone number |
-| POST | `/api/auth/otp/verify` | Public; verifies a signup or login OTP and returns an access token |
 | GET | `/api/auth/me` | Authenticated |
 | POST | `/api/auth/logout` | Authenticated; revokes the bearer token |
 | GET/PUT | `/api/me/profile` | Authenticated; view or update display name |
@@ -157,33 +138,6 @@ Open `http://localhost:5173`. Vite proxies `/api` requests and public `/media` p
 | POST/DELETE | `/api/follows/{userId}` | Authenticated HOST or ARTIST |
 
 Passwords are hashed with BCrypt. The app uses stateless bearer JWTs; the React client stores the current session in tab-scoped session storage so a page reload preserves sign-in, and clears it on sign out or session expiry. Access tokens still expire after one hour. PostgreSQL is the default database, and Flyway applies versioned schema migrations at startup.
-
-### Email and phone OTP
-
-Signup requires an email and password, and the user chooses email or SMS for verification. A phone number is optional unless SMS verification is selected; phone numbers must use E.164 format (for example, `+14155550123`). Password login remains available. OTP login can use an email address or a phone number that was verified at signup. Email OTP delivery needs SMTP configuration; SMS delivery uses Twilio Verify.
-
-Set these variables in the backend process environment (or in the hosting provider's secret manager). Email OTP requires all four SMTP values and `GIGGED_OTP_EMAIL_FROM`; SMS OTP requires the three Twilio Verify values. Do not commit credentials:
-
-```text
-SPRING_MAIL_HOST=<smtp-host>
-SPRING_MAIL_PORT=587
-SPRING_MAIL_USERNAME=<smtp-username>
-SPRING_MAIL_PASSWORD=<smtp-password>
-SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH=true
-SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE=true
-GIGGED_OTP_EMAIL_FROM=<verified-sender-address>
-TWILIO_ACCOUNT_SID=<twilio-account-sid>
-TWILIO_AUTH_TOKEN=<twilio-auth-token>
-TWILIO_VERIFY_SERVICE_SID=<twilio-verify-service-sid>
-```
-
-The SMTP and Twilio values are only needed for their respective delivery channels. The API expires codes after five minutes, applies a 30-second resend cooldown and limits a destination to five requests per hour. Email challenges allow five verification attempts.
-
-The auth request flow is:
-
-1. `POST /api/auth/register` with `name`, `email`, `password`, `role` (`HOST` or `ARTIST`), and `channel` (`EMAIL` or `SMS`); include `phoneNumber` for SMS. The response includes a `verificationId`.
-2. `POST /api/auth/otp/verify` with `verificationId` and the six-digit `code` to activate the account and receive a bearer token.
-3. For OTP login, call `POST /api/auth/otp/login` with `channel` and `identifier` (email or verified phone), then verify the returned challenge with `/api/auth/otp/verify`. The existing email/password `/api/auth/login` remains supported.
 
 Artist profiles remain hidden from public discovery until an admin approves them. New artist accounts must create and save an artist profile before entering the feed. Existing artist profiles receive a unique public username derived from their display name during migration; artists can change it in profile settings. The catalogue searches all approved profiles by handle case-insensitively and labels profiles that opt into collaboration as collaborators. Artist-to-artist direct messages open a private thread immediately; the thread does not create a booking or reserve an event date. Each performer is booked separately in this MVP.
 
